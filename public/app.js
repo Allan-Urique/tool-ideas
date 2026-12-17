@@ -21,7 +21,7 @@ const releases = new Map();
 async function api(path, opts = {}) {
   const res = await fetch(path, {
     ...opts,
-    headers: { 'Content-Type': 'application/json', ...(store.key ? { 'x-admin-key': store.key } : {}) },
+    headers: { 'Content-Type': 'application/json', 'x-lang': lang, ...(store.key ? { 'x-admin-key': store.key } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   if (res.status === 204) return null;
@@ -33,11 +33,11 @@ async function api(path, opts = {}) {
 function ago(sqlDate) {
   const d = new Date(sqlDate.replace(' ', 'T') + 'Z');
   const s = (Date.now() - d) / 1000;
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
-  return d.toLocaleDateString();
+  if (s < 60) return t('time.now');
+  if (s < 3600) return t('time.m', { n: Math.floor(s / 60) });
+  if (s < 86400) return t('time.h', { n: Math.floor(s / 3600) });
+  if (s < 86400 * 30) return t('time.d', { n: Math.floor(s / 86400) });
+  return d.toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en');
 }
 
 // ---------- rendering ----------
@@ -45,11 +45,11 @@ function render() {
   const pinned = ideas.filter((i) => i.pinned);
   const rest = ideas.filter((i) => !i.pinned);
   $('#pinned-section').hidden = pinned.length === 0;
-  $('#all-heading').textContent = pinned.length ? 'Everything else' : 'Ideas';
+  $('#all-heading').textContent = t(pinned.length ? 'list.rest' : 'list.ideas');
   $('#empty').hidden = ideas.length > 0;
   fill($('#pinned-list'), pinned);
   fill($('#idea-list'), rest);
-  $('#owner-btn').textContent = config.admin ? 'Log out (owner)' : 'Owner login';
+  $('#owner-btn').textContent = t(config.admin ? 'owner.logout' : 'owner.login');
 }
 
 function fill(list, items) {
@@ -60,16 +60,17 @@ function card(idea) {
   const el = $('#idea-tpl').content.firstElementChild.cloneNode(true);
   el.dataset.id = idea.id;
   el.id = `idea-${idea.id}`;
+  translatePage(el);
   $('.title', el).textContent = idea.title;
-  $('.meta', el).textContent = `by ${idea.author} · ${ago(idea.created_at)} · ${idea.comment_count} comment${idea.comment_count === 1 ? '' : 's'}`;
+  $('.meta', el).textContent = `${t('card.by', { author: idea.author })} · ${ago(idea.created_at)} · ${idea.comment_count === 1 ? t('card.comment1') : t('card.comments', { n: idea.comment_count })}`;
 
   // Status: a dropdown for the owner, a badge for everyone else.
   const wrap = $('.status-wrap', el);
   if (config.admin) {
     const sel = document.createElement('select');
     sel.className = 'status';
-    sel.title = 'Change status';
-    for (const s of config.statuses) sel.add(new Option(s, s, false, s === idea.status));
+    sel.title = t('card.changeStatus');
+    for (const s of config.statuses) sel.add(new Option(t(`status.${s}`), s, false, s === idea.status));
     sel.dataset.s = idea.status;
     sel.onchange = async () => {
       try { await api(`/api/ideas/${idea.id}/status`, { method: 'POST', body: { status: sel.value } }); await load(); }
@@ -80,7 +81,7 @@ function card(idea) {
     const b = document.createElement('span');
     b.className = 'status';
     b.dataset.s = idea.status;
-    b.textContent = idea.status;
+    b.textContent = t(`status.${idea.status}`);
     wrap.append(b);
   }
 
@@ -90,12 +91,12 @@ function card(idea) {
 
   const watchBtn = $('.watch', el);
   const watching = store.watches()[idea.id];
-  watchBtn.textContent = watching ? 'Watching' : 'Watch';
+  watchBtn.textContent = t(watching ? 'card.watching' : 'card.watch');
   watchBtn.classList.toggle('on', !!watching);
   watchBtn.onclick = () => (watching ? stopWatching(idea) : openWatch(idea));
 
   const pin = $('.pin', el);
-  pin.textContent = idea.pinned ? 'Unpin' : 'Pin';
+  pin.textContent = t(idea.pinned ? 'card.unpin' : 'card.pin');
   pin.classList.toggle('on', idea.pinned);
   pin.onclick = async () => { await api(`/api/ideas/${idea.id}/pin`, { method: 'POST', body: { pinned: !idea.pinned } }); load(); };
 
@@ -129,11 +130,11 @@ async function showRelease(idea, dl, el) {
   if (releases.has(idea.repo)) r = releases.get(idea.repo);
   else {
     try { r = await fetchRelease(idea.repo); releases.set(idea.repo, r); }
-    catch { $('.repo-line', el).textContent = `Repo: ${idea.repo} · couldn't check GitHub right now`; return; }
+    catch { $('.repo-line', el).textContent = t('detail.ghDown', { repo: idea.repo }); return; }
   }
   const line = $('.repo-line', el);
   if (!r) {
-    line.textContent = `Repo: ${idea.repo} · no release yet`;
+    line.textContent = t('detail.noRelease', { repo: idea.repo });
     return;
   }
   // One file: download it directly. Several or none: open the release page to choose.
@@ -141,9 +142,9 @@ async function showRelease(idea, dl, el) {
   dl.target = '_blank';
   dl.rel = 'noopener';
   dl.title = `${r.name} (${r.tag})`;
-  dl.textContent = `Download ${r.tag}`;
+  dl.textContent = t('card.download', { tag: r.tag });
   dl.hidden = false;
-  line.textContent = `Repo: ${idea.repo} · latest release ${r.tag}, ${ago(r.published_at.replace('T', ' ').replace('Z', ''))}`;
+  line.textContent = t('detail.release', { repo: idea.repo, tag: r.tag, when: ago(r.published_at.replace('T', ' ').replace('Z', '')) });
 }
 
 function toggle(idea, el) {
@@ -154,8 +155,8 @@ function toggle(idea, el) {
 async function openDetail(idea, el) {
   const d = $('.detail', el);
   d.hidden = false;
-  $('.desc', el).textContent = idea.description || 'No details given.';
-  if (!idea.repo) $('.repo-line', el).textContent = 'No GitHub repo linked yet.';
+  $('.desc', el).textContent = idea.description || t('detail.noDesc');
+  if (!idea.repo) $('.repo-line', el).textContent = t('detail.noRepo');
 
   if (config.admin) {
     const tools = $('.owner-tools', el);
@@ -167,7 +168,7 @@ async function openDetail(idea, el) {
       catch (e) { alert(e.message); }
     };
     $('.delete', el).onclick = async () => {
-      if (!confirm(`Delete "${idea.title}" and its comments?`)) return;
+      if (!confirm(t('detail.deleteAsk', { title: idea.title }))) return;
       await api(`/api/ideas/${idea.id}`, { method: 'DELETE' });
       load();
     };
@@ -177,9 +178,9 @@ async function openDetail(idea, el) {
   $('.comments', el).replaceChildren(...comments.map((c) => {
     const li = document.createElement('li');
     if (c.kind === 'status') li.className = 'status-note';
-    const who = Object.assign(document.createElement('span'), { className: 'who', textContent: c.author });
+    const who = Object.assign(document.createElement('span'), { className: 'who', textContent: c.kind === 'status' ? t('owner.name') : c.author });
     const when = Object.assign(document.createElement('span'), { className: 'when', textContent: ago(c.created_at) });
-    const body = Object.assign(document.createElement('div'), { className: 'body', textContent: c.body });
+    const body = Object.assign(document.createElement('div'), { className: 'body', textContent: commentText(c) });
     li.append(who, when, body);
     return li;
   }));
@@ -189,7 +190,7 @@ async function openDetail(idea, el) {
     e.preventDefault();
     let author = store.name;
     if (!author) {
-      author = (prompt('Your name, shown with your comment:') || '').trim();
+      author = (prompt(t('comment.askName')) || '').trim();
       if (author) store.name = author;
     }
     try {
@@ -201,6 +202,15 @@ async function openDetail(idea, el) {
       load();
     } catch (err) { alert(err.message); }
   };
+}
+
+// Status-change notes are stored in English; show them in the reader's language.
+function commentText(c) {
+  if (c.kind !== 'status') return c.body;
+  const m = c.body.match(/^Status changed from "(.+?)" to "(.+?)"(?:: ([\s\S]*))?$/);
+  if (!m) return c.body;
+  const line = t('comment.statusChange', { from: t(`status.${m[1]}`), to: t(`status.${m[2]}`) });
+  return m[3] ? `${line}: ${m[3]}` : line;
 }
 
 // ---------- dialogs ----------
@@ -242,7 +252,7 @@ function openWatch(idea) {
     store.setWatch(idea.id, token);
     load();
   });
-  $('h3', form).textContent = `Watch "${idea.title}"`;
+  $('h3', form).textContent = t('watch.title', { title: idea.title });
   form.name.value = store.name;
   // Remember contact details so watching a second idea is one click.
   const c = JSON.parse(localStorage.getItem('contact') || '{}');
@@ -253,7 +263,7 @@ function openWatch(idea) {
 }
 
 async function stopWatching(idea) {
-  if (!confirm(`Stop watching "${idea.title}"?`)) return;
+  if (!confirm(t('watch.stop', { title: idea.title }))) return;
   await api(`/api/watch/${store.watches()[idea.id]}`, { method: 'DELETE' });
   store.setWatch(idea.id, null);
   load();
@@ -264,7 +274,7 @@ $('#owner-btn').onclick = () => {
   dialog('#owner-dialog', async (f) => {
     store.key = f.key.value;
     const c = await api('/api/config');
-    if (!c.admin) { store.key = ''; throw new Error('That key is not right'); }
+    if (!c.admin) { store.key = ''; throw new Error(t('owner.wrong')); }
     f.reset();
     load();
   });
@@ -284,12 +294,53 @@ for (const id of ['#pinned-list', '#idea-list']) {
   });
 }
 
+// ---------- tabs and settings ----------
+function showTab(name) {
+  for (const tab of ['ideas', 'settings']) {
+    $(`#tab-${tab}`).setAttribute('aria-selected', String(tab === name));
+    $(`#view-${tab}`).hidden = tab !== name;
+  }
+  $('#add-btn').hidden = name !== 'ideas';
+}
+$('#tab-ideas').onclick = () => showTab('ideas');
+$('#tab-settings').onclick = () => showTab('settings');
+
+function renderSettings() {
+  const langs = $('#lang-choice');
+  langs.replaceChildren(...Object.entries(LANGS).map(([code, label]) => {
+    const b = Object.assign(document.createElement('button'), { textContent: label });
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(code === lang));
+    b.onclick = () => { setLang(code); applyLanguage(); };
+    return b;
+  }));
+  const theme = document.documentElement.dataset.theme;
+  document.querySelectorAll('#theme-choice button').forEach((b) => {
+    b.setAttribute('aria-checked', String(b.dataset.themeValue === theme));
+    b.onclick = () => {
+      document.documentElement.dataset.theme = b.dataset.themeValue;
+      localStorage.setItem('theme', b.dataset.themeValue);
+      renderSettings();
+    };
+  });
+}
+
+function applyLanguage() {
+  translatePage();
+  document.title = t('app.title');
+  renderSettings();
+  render();
+}
+
 // ---------- load ----------
 async function load() {
   [config, ideas] = await Promise.all([api('/api/config'), api('/api/ideas')]);
   render();
 }
 
+translatePage();
+document.title = t('app.title');
+renderSettings();
 load().then(() => {
   // Links in notifications point at #idea-N: open that one.
   const m = location.hash.match(/^#idea-(\d+)$/);

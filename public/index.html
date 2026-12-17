@@ -1,30 +1,55 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title>Tool Ideas</title>
+  <!-- Apply the saved theme before the page paints, so there's no flash. Dark is the default. -->
+  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';</script>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="top">
-    <div>
-      <h1>Tool Ideas</h1>
-      <p class="sub">Suggest a tool for me to build. Drag to reorder, pin the ones you care about.</p>
+    <div class="brand">
+      <h1><span class="logo" aria-hidden="true">◆</span> <span data-i18n="app.title">Tool Ideas</span></h1>
+      <p class="sub" data-i18n="app.sub"></p>
     </div>
-    <button id="add-btn" class="primary">+ Add idea</button>
+    <button id="add-btn" class="primary" data-i18n="add">+ Add idea</button>
   </header>
 
-  <main>
+  <nav class="tabs" role="tablist">
+    <button role="tab" class="tab" id="tab-ideas" aria-controls="view-ideas" aria-selected="true" data-i18n="tab.ideas">Ideas</button>
+    <button role="tab" class="tab" id="tab-settings" aria-controls="view-settings" aria-selected="false" data-i18n="tab.settings">Settings</button>
+  </nav>
+
+  <main id="view-ideas" role="tabpanel" aria-labelledby="tab-ideas">
     <section id="pinned-section" hidden>
-      <h2>Pinned</h2>
+      <h2 data-i18n="list.pinned">Pinned</h2>
       <ul id="pinned-list" class="list"></ul>
     </section>
     <section>
       <h2 id="all-heading">Ideas</h2>
       <ul id="idea-list" class="list"></ul>
-      <p id="empty" class="empty" hidden>No ideas yet. Be the first to add one.</p>
+      <p id="empty" class="empty" hidden data-i18n="list.empty"></p>
     </section>
+  </main>
+
+  <main id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <div class="card settings">
+      <div class="setting">
+        <span class="setting-label" id="lang-label" data-i18n="settings.language">Language</span>
+        <div class="segmented" id="lang-choice" role="radiogroup" aria-labelledby="lang-label"></div>
+      </div>
+      <div class="setting">
+        <span class="setting-label" id="theme-label" data-i18n="settings.theme">Theme</span>
+        <div class="segmented" id="theme-choice" role="radiogroup" aria-labelledby="theme-label">
+          <button role="radio" data-theme-value="dark" data-i18n="settings.dark">Dark</button>
+          <button role="radio" data-theme-value="light" data-i18n="settings.light">Light</button>
+        </div>
+      </div>
+      <p class="hint" data-i18n="settings.saved"></p>
+    </div>
   </main>
 
   <footer>
@@ -34,14 +59,14 @@
   <!-- Add idea -->
   <dialog id="add-dialog">
     <form method="dialog" id="add-form">
-      <h3>New idea</h3>
-      <label>Title<input name="title" maxlength="120" required placeholder="A tool that..."></label>
-      <label>Details<textarea name="description" rows="5" maxlength="4000" placeholder="What should it do? Who is it for?"></textarea></label>
-      <label>Your name<input name="author" maxlength="60" placeholder="So I know who to thank"></label>
+      <h3 data-i18n="add.title">New idea</h3>
+      <label><span data-i18n="add.name">Title</span><input name="title" maxlength="120" required data-i18n-ph="add.namePh"></label>
+      <label><span data-i18n="add.details">Details</span><textarea name="description" rows="5" maxlength="4000" data-i18n-ph="add.detailsPh"></textarea></label>
+      <label><span data-i18n="add.author">Your name</span><input name="author" maxlength="60" data-i18n-ph="add.authorPh"></label>
       <p class="error" hidden></p>
       <div class="actions">
-        <button value="cancel" formnovalidate class="ghost">Cancel</button>
-        <button value="ok" class="primary">Add idea</button>
+        <button value="cancel" formnovalidate class="ghost" data-i18n="cancel">Cancel</button>
+        <button value="ok" class="primary" data-i18n="add.submit">Add idea</button>
       </div>
     </form>
   </dialog>
@@ -49,22 +74,21 @@
   <!-- Watch -->
   <dialog id="watch-dialog">
     <form method="dialog" id="watch-form">
-      <h3>Watch this idea</h3>
-      <p class="hint">Get a message when someone comments or the status changes.</p>
-      <label>Your name<input name="name" maxlength="60"></label>
-      <label class="ch-email">Email (optional)<input name="email" type="email" maxlength="200" placeholder="you@example.com"></label>
+      <h3></h3>
+      <p class="hint" data-i18n="watch.hint"></p>
+      <label><span data-i18n="watch.name">Your name</span><input name="name" maxlength="60"></label>
+      <label class="ch-email"><span data-i18n="watch.email">Email</span><input name="email" type="email" maxlength="200" placeholder="you@example.com"></label>
       <fieldset class="ch-whatsapp">
-        <legend>WhatsApp (optional)</legend>
-        <p class="hint">WhatsApp messages come through the free CallMeBot service. Once, send it
-          "I allow callmebot to send me messages" on WhatsApp and it replies with your key.
-          <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">Get the number and steps</a>.</p>
-        <label>WhatsApp number<input name="whatsapp" type="tel" maxlength="30" placeholder="+5511999998888"></label>
-        <label>CallMeBot key<input name="whatsappKey" maxlength="40" inputmode="numeric" placeholder="123456"></label>
+        <legend data-i18n="watch.wa">WhatsApp</legend>
+        <p class="hint"><span data-i18n="watch.waHint"></span>
+          <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener" data-i18n="watch.waLink">Get the number and steps</a></p>
+        <label><span data-i18n="watch.waNumber">WhatsApp number</span><input name="whatsapp" type="tel" maxlength="30" placeholder="+5511999998888"></label>
+        <label><span data-i18n="watch.waKey">CallMeBot key</span><input name="whatsappKey" maxlength="40" inputmode="numeric" placeholder="123456"></label>
       </fieldset>
       <p class="error" hidden></p>
       <div class="actions">
-        <button value="cancel" formnovalidate class="ghost">Cancel</button>
-        <button value="ok" class="primary">Start watching</button>
+        <button value="cancel" formnovalidate class="ghost" data-i18n="cancel">Cancel</button>
+        <button value="ok" class="primary" data-i18n="watch.submit">Start watching</button>
       </div>
     </form>
   </dialog>
@@ -72,49 +96,50 @@
   <!-- Owner login -->
   <dialog id="owner-dialog">
     <form method="dialog" id="owner-form">
-      <h3>Owner login</h3>
-      <label>Owner key<input name="key" type="password" autocomplete="current-password"></label>
+      <h3 data-i18n="owner.login">Owner login</h3>
+      <label><span data-i18n="owner.key">Owner key</span><input name="key" type="password" autocomplete="current-password"></label>
       <p class="error" hidden></p>
       <div class="actions">
-        <button value="cancel" formnovalidate class="ghost">Cancel</button>
-        <button value="ok" class="primary">Log in</button>
+        <button value="cancel" formnovalidate class="ghost" data-i18n="cancel">Cancel</button>
+        <button value="ok" class="primary" data-i18n="owner.login">Log in</button>
       </div>
     </form>
   </dialog>
 
   <template id="idea-tpl">
-    <li class="card">
+    <li class="card idea">
       <div class="row">
-        <span class="handle" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span>
+        <span class="handle" data-i18n-title="card.drag" aria-hidden="true">⋮⋮</span>
         <div class="main">
           <button class="title link"></button>
           <div class="meta"></div>
         </div>
         <div class="buttons">
           <span class="status-wrap"></span>
-          <a class="btn download" hidden>Download</a>
-          <button class="btn watch">Watch</button>
-          <button class="btn pin" title="Pin to top">Pin</button>
+          <a class="btn download" hidden></a>
+          <button class="btn watch"></button>
+          <button class="btn pin" data-i18n-title="card.pinTitle"></button>
         </div>
       </div>
       <div class="detail" hidden>
         <p class="desc"></p>
         <div class="owner-tools" hidden>
-          <label>GitHub repo<input class="repo-input" placeholder="owner/repo or github.com link"></label>
-          <button class="btn save-repo">Save</button>
-          <button class="btn danger delete">Delete idea</button>
+          <label><span data-i18n="detail.repo">GitHub repo</span><input class="repo-input" data-i18n-ph="detail.repoPh"></label>
+          <button class="btn save-repo" data-i18n="detail.save">Save</button>
+          <button class="btn danger delete" data-i18n="detail.delete">Delete idea</button>
         </div>
         <p class="repo-line"></p>
         <ul class="comments"></ul>
         <form class="comment-form">
-          <textarea name="body" rows="2" maxlength="4000" placeholder="Add a comment" required></textarea>
-          <button class="primary">Comment</button>
+          <textarea name="body" rows="2" maxlength="4000" required data-i18n-ph="comment.ph"></textarea>
+          <button class="primary" data-i18n="comment.submit">Comment</button>
         </form>
       </div>
     </li>
   </template>
 
   <script src="/vendor/Sortable.min.js"></script>
+  <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -27,16 +27,31 @@ const STATEMENTS = [
     whatsapp     TEXT NOT NULL DEFAULT '',
     whatsapp_key TEXT NOT NULL DEFAULT '',
     token        TEXT NOT NULL UNIQUE,
+    lang         TEXT NOT NULL DEFAULT 'en',
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   'CREATE INDEX IF NOT EXISTS comments_idea ON comments(idea_id)',
   'CREATE INDEX IF NOT EXISTS watchers_idea ON watchers(idea_id)',
 ];
 
+// Columns added after the first release. Adding one that already exists fails, which is fine.
+const UPGRADES = ["ALTER TABLE watchers ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'"];
+
 let ready;
 
+async function setup(db) {
+  await db.batch(STATEMENTS.map((s) => db.prepare(s)));
+  for (const sql of UPGRADES) {
+    try {
+      await db.prepare(sql).run();
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e.message))) throw e;
+    }
+  }
+}
+
 export function ensureSchema(db) {
-  ready ??= db.batch(STATEMENTS.map((s) => db.prepare(s))).catch((e) => {
+  ready ??= setup(db).catch((e) => {
     ready = undefined; // try again on the next request
     throw e;
   });

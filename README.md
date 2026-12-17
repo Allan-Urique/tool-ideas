@@ -11,6 +11,8 @@ A small website where friends suggest tools for me to build.
 - Each idea can link to a **GitHub repo**. When that repo has a release, a **Download** button appears for the latest one.
 - **Watch** an idea to get an email and/or WhatsApp message whenever someone comments or the status changes. Each message has a one-click "stop watching" link.
 
+- A **Settings** tab to switch between **English and Portuguese** and between the **dark** (default) and **light** themes. Each choice is saved in the visitor's browser, and notifications go out in the language the watcher was using.
+
 Friends don't need accounts: they type their name, and the browser remembers it.
 
 Everything runs on free plans: [Cloudflare Workers](https://workers.cloudflare.com/) hosts the site and its [D1](https://developers.cloudflare.com/d1/) database (always on, no sleeping), [Brevo](https://www.brevo.com/) sends email (300 a day free), and [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/) sends WhatsApp messages (free for personal use).
@@ -71,4 +73,5 @@ npm run dev                      # http://localhost:8787
 - `src/worker.js`: the API, running on Cloudflare Workers.
 - `src/schema.js`: creates the database tables on first run, so there are no migrations to apply.
 - `src/notify.js`: email (Brevo) and WhatsApp (CallMeBot) notifications.
+- `public/i18n.js` and `src/i18n.js`: English and Portuguese text for the page and for notifications.
 - `wrangler.jsonc`: Cloudflare settings.

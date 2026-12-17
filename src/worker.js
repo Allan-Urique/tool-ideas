@@ -1,6 +1,7 @@
 // Tool Ideas: a Cloudflare Worker serving the site's API, backed by a D1 (SQLite) database.
 // The pages in /public are served as static assets; only /api/* and /unwatch/* reach this code.
 import { ensureSchema } from './schema.js';
+import { langOf, t } from './i18n.js';
 import { channels, commentAdded, statusChanged, watchStarted } from './notify.js';
 
 const STATUSES = ['Idea', 'Planned', 'In progress', 'Testing', 'Released', "Won't build"];
@@ -8,7 +9,7 @@ const STATUSES = ['Idea', 'Planned', 'In progress', 'Testing', 'Released', "Won'
 // ---------- helpers ----------
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
-const err = (status, error) => json({ error }, status);
+const err = (lang, status, key) => json({ error: t(lang, key) }, status);
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 function isAdmin(req, env) {
@@ -53,6 +54,8 @@ async function handle(req, env, ctx) {
   const path = url.pathname;
   const method = req.method;
   const db = env.DB;
+  const L = langOf(req);
+  const fail = (status, key) => err(L, status, key);
   const admin = isAdmin(req, env);
   const later = (p) => ctx.waitUntil(p.catch((e) => console.error('notify failed', e)));
   let m;
@@ -69,7 +72,7 @@ async function handle(req, env, ctx) {
   if (path === '/api/ideas' && method === 'POST') {
     const b = await body(req);
     const title = clean(b.title, 120);
-    if (!title) return err(400, 'Give the idea a title');
+    if (!title) return fail(400, 'err.title');
     // New ideas go to the top of the unpinned list.
     const { p } = await db.prepare('SELECT COALESCE(MIN(position), 0) AS p FROM ideas WHERE pinned = 0').first();
     const row = await db
@@ -90,11 +93,11 @@ async function handle(req, env, ctx) {
     const id = Number(m[1]);
     const sub = m[2] || '';
     const idea = await getIdea(db, id);
-    if (!idea) return err(404, 'Not found');
+    if (!idea) return fail(404, 'err.notFound');
 
     // Owner-only: edit fields, link repo, delete.
     if (!sub && method === 'PATCH') {
-      if (!admin) return err(403, 'Owner key required');
+      if (!admin) return fail(403, 'err.owner');
       const b = await body(req);
       const sets = [];
       const vals = [];
@@ -102,7 +105,7 @@ async function handle(req, env, ctx) {
       if ('description' in b) sets.push('description = ?'), vals.push(clean(b.description, 4000));
       if ('repo' in b) {
         const repo = parseRepo(b.repo);
-        if (repo === null) return err(400, 'Use owner/repo or a github.com link');
+        if (repo === null) return fail(400, 'err.repo');
         sets.push('repo = ?'), vals.push(repo);
       }
       if (sets.length) await db.prepare(`UPDATE ideas SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
@@ -110,7 +113,7 @@ async function handle(req, env, ctx) {
     }
 
     if (!sub && method === 'DELETE') {
-      if (!admin) return err(403, 'Owner key required');
+      if (!admin) return fail(403, 'err.owner');
       await db.batch([
         db.prepare('DELETE FROM comments WHERE idea_id = ?').bind(id),
         db.prepare('DELETE FROM watchers WHERE idea_id = ?').bind(id),
@@ -120,9 +123,9 @@ async function handle(req, env, ctx) {
     }
 
     if (sub === 'status' && method === 'POST') {
-      if (!admin) return err(403, 'Owner key required');
+      if (!admin) return fail(403, 'err.owner');
       const b = await body(req);
-      if (!STATUSES.includes(b.status)) return err(400, 'Unknown status');
+      if (!STATUSES.includes(b.status)) return fail(400, 'err.status');
       const note = clean(b.note, 1000);
       if (b.status !== idea.status) {
         await db.batch([
@@ -156,7 +159,7 @@ async function handle(req, env, ctx) {
     if (sub === 'comments' && method === 'POST') {
       const b = await body(req);
       const text = clean(b.body, 4000);
-      if (!text) return err(400, 'Write something first');
+      if (!text) return fail(400, 'err.empty');
       const comment = await db
         .prepare('INSERT INTO comments (idea_id, author, body) VALUES (?, ?, ?) RETURNING *')
         .bind(id, clean(b.author, 60) || 'Anonymous', text)
@@ -171,14 +174,14 @@ async function handle(req, env, ctx) {
       const email = clean(b.email, 200).toLowerCase();
       const whatsapp = clean(b.whatsapp, 30).replace(/[^\d+]/g, '');
       const waKey = clean(b.whatsappKey, 40);
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err(400, 'That email looks wrong');
-      if (whatsapp && !/^\+\d{8,15}$/.test(whatsapp)) return err(400, 'Use the full number with country code, like +5511999998888');
-      if (whatsapp && !waKey) return err(400, 'Add the CallMeBot key you got on WhatsApp');
-      if (!email && !whatsapp) return err(400, 'Add an email or a WhatsApp number');
-      const w = { name, email, whatsapp, whatsapp_key: whatsapp ? waKey : '', token: token() };
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, 'err.email');
+      if (whatsapp && !/^\+\d{8,15}$/.test(whatsapp)) return fail(400, 'err.phone');
+      if (whatsapp && !waKey) return fail(400, 'err.waKey');
+      if (!email && !whatsapp) return fail(400, 'err.contact');
+      const w = { name, email, whatsapp, whatsapp_key: whatsapp ? waKey : '', token: token(), lang: L };
       await db
-        .prepare('INSERT INTO watchers (idea_id, name, email, whatsapp, whatsapp_key, token) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind(id, w.name, w.email, w.whatsapp, w.whatsapp_key, w.token)
+        .prepare('INSERT INTO watchers (idea_id, name, email, whatsapp, whatsapp_key, token, lang) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, w.name, w.email, w.whatsapp, w.whatsapp_key, w.token, w.lang)
         .run();
       later(watchStarted(env, req, idea, w));
       return json({ token: w.token }, 201);
@@ -193,15 +196,15 @@ async function handle(req, env, ctx) {
   // One-click unsubscribe link from notifications.
   if ((m = path.match(/^\/unwatch\/(\w+)$/)) && method === 'GET') {
     const r = await db.prepare('DELETE FROM watchers WHERE token = ?').bind(m[1]).run();
-    const msg = r.meta.changes > 0 ? 'You stopped watching this idea.' : 'You were already not watching this idea.';
+    const msg = t(L, r.meta.changes > 0 ? 'unwatch.done' : 'unwatch.none');
     return new Response(
       `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Tool Ideas</title>
-      <body style="font-family:system-ui;padding:3rem;text-align:center"><h2>${msg}</h2><p><a href="/">Back to the ideas</a></p></body>`,
+      <body style="font-family:system-ui;padding:3rem;text-align:center"><h2>${msg}</h2><p><a href="/">${t(L, 'unwatch.back')}</a></p></body>`,
       { headers: { 'content-type': 'text/html; charset=utf-8' } }
     );
   }
 
-  return err(404, 'Not found');
+  return fail(404, 'err.notFound');
 }
 
 export default {
@@ -213,7 +216,7 @@ export default {
       return await handle(req, env, ctx);
     } catch (e) {
       console.error(e);
-      return err(500, 'Something went wrong');
+      return err(langOf(req), 500, 'err.server');
     }
   },
 };
