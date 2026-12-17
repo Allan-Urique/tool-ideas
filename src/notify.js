@@ -5,6 +5,9 @@
 
 import { t } from './i18n.js';
 
+// Shown as the email sender's name and at the start of WhatsApp messages (which come from a shared bot).
+const SITE_NAME = 'Idea Vault';
+
 export function channels(env) {
   return { email: !!(env.BREVO_API_KEY && env.MAIL_FROM), whatsapp: true };
 }
@@ -15,7 +18,7 @@ async function sendEmail(env, to, subject, text) {
     method: 'POST',
     headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
-      sender: { email: env.MAIL_FROM, name: env.MAIL_FROM_NAME || 'Tool Ideas' },
+      sender: { email: env.MAIL_FROM, name: env.MAIL_FROM_NAME || SITE_NAME },
       to: [{ email: to }],
       subject,
       textContent: text,
@@ -29,7 +32,7 @@ async function sendWhatsApp(phone, key, text) {
   const url = new URL('https://api.callmebot.com/whatsapp.php');
   url.searchParams.set('phone', phone);
   url.searchParams.set('apikey', key);
-  url.searchParams.set('text', text.slice(0, 1000));
+  url.searchParams.set('text', `${SITE_NAME}: ${text}`.slice(0, 1000));
   const r = await fetch(url);
   if (!r.ok) console.error('WhatsApp failed', r.status, await r.text());
 }

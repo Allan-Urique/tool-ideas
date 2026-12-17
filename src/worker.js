@@ -1,4 +1,4 @@
-// Tool Ideas: a Cloudflare Worker serving the site's API, backed by a D1 (SQLite) database.
+// Idea Vault: a Cloudflare Worker serving the site's API, backed by a D1 (SQLite) database.
 // The pages in /public are served as static assets; only /api/* and /unwatch/* reach this code.
 import { ensureSchema } from './schema.js';
 import { langOf, t } from './i18n.js';
@@ -263,7 +263,7 @@ async function handle(req, env, ctx) {
     const r = await db.prepare('DELETE FROM watchers WHERE token = ?').bind(m[1]).run();
     const msg = t(L, r.meta.changes > 0 ? 'unwatch.done' : 'unwatch.none');
     return new Response(
-      `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Tool Ideas</title>
+      `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Idea Vault</title>
       <body style="font-family:system-ui;padding:3rem;text-align:center"><h2>${msg}</h2><p><a href="/">${t(L, 'unwatch.back')}</a></p></body>`,
       { headers: { 'content-type': 'text/html; charset=utf-8' } }
     );

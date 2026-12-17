@@ -1,6 +1,8 @@
-# Tool Ideas
+# Idea Vault
 
 A small website where friends suggest tools for me to build.
+
+(The repo, the Cloudflare Worker and the database are still called `tool-ideas`, so the site's address and its data stay as they are. Only the name people see changed.)
 
 ![Screenshot](docs/screenshot.png)
 
