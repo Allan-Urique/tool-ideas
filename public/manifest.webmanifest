@@ -1,6 +1,6 @@
 {
-  "name": "Tool Ideas",
-  "short_name": "Tool Ideas",
+  "name": "Idea Forge",
+  "short_name": "Idea Forge",
   "description": "Suggest tools for me to build, vote on them and follow their progress.",
   "start_url": "/",
   "scope": "/",

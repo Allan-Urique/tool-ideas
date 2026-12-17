@@ -24,7 +24,7 @@ a { color: var(--accent); }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 28px; padding-bottom: 14px;
   position: sticky; top: 0; background: var(--bg); z-index: 5; }
 h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
-.logo { color: var(--accent); }
+.logo { width: 34px; height: 34px; border-radius: 8px; vertical-align: -8px; margin-right: 4px; }
 h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 24px 0 8px; }
 h3 { margin: 0 0 12px; }
 .sub, .hint, .meta, .empty { color: var(--muted); }
@@ -172,3 +172,12 @@ footer { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
 .install { color: var(--muted); }
 .install:hover, #owner-btn:hover { color: var(--text); text-decoration: underline; }
 .steps { padding-left: 20px; margin: 0 0 12px; display: grid; gap: 8px; }
+
+/* Owner comments ease in once, the first time they appear. Not replayed when the list refreshes. */
+@keyframes owner-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes owner-tip { 0%, 100% { transform: rotate(0); } 35% { transform: rotate(-14deg); } 70% { transform: rotate(8deg); } }
+.comments li.by-owner.enter { animation: owner-in .45s cubic-bezier(.2, .7, .2, 1) both; }
+.comments li.by-owner.enter .owner-badge { display: inline-block; animation: owner-tip .9s .45s ease-in-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .comments li.by-owner.enter, .comments li.by-owner.enter .owner-badge { animation: none; }
+}

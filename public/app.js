@@ -1,4 +1,4 @@
-// Front end for Tool Ideas. Plain JS, no build step.
+// Front end for Idea Forge. Plain JS, no build step.
 const $ = (sel, el = document) => el.querySelector(sel);
 const who = (name) => (name === 'Anonymous' ? t('anon') : name);
 const store = {
@@ -31,6 +31,7 @@ let config = { statuses: [], admin: false, channels: {} };
 let ideas = [];
 const open = new Set();
 const releases = new Map();
+const seenComments = new Set(); // comment ids already shown, so the owner animation plays only once each
 
 async function api(path, opts = {}) {
   const res = await fetch(path, {
@@ -268,6 +269,7 @@ async function openDetail(idea, el) {
   }
 
   const comments = await api(`/api/ideas/${idea.id}/comments`);
+  let fresh = 0; // owner comments appearing for the first time, so they can ease in one after another
   $('.comments', el).replaceChildren(...comments.map((c) => {
     const li = document.createElement('li');
     if (c.kind === 'status') li.className = 'status-note';
@@ -278,6 +280,10 @@ async function openDetail(idea, el) {
     // Comments made while logged in as owner get a small emoji by the name (words only in the tooltip) and a light tint.
     if (c.is_owner) {
       li.classList.add('by-owner');
+      if (!seenComments.has(c.id)) {
+        li.classList.add('enter');
+        li.style.animationDelay = `${fresh++ * 90}ms`;
+      }
       const badge = Object.assign(document.createElement('span'), { className: 'owner-badge', textContent: '🤠', title: t('badge.title') });
       badge.setAttribute('role', 'img');
       badge.setAttribute('aria-label', t('badge.title'));
@@ -319,6 +325,7 @@ async function openDetail(idea, el) {
     }
     return li;
   }));
+  comments.forEach((c) => seenComments.add(c.id));
 
   const form = $('.comment-form', el);
   const openedAt = Date.now();

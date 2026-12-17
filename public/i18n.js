@@ -1,7 +1,7 @@
 // Interface text in English and Brazilian Portuguese. Add a language by adding a block here.
 const MESSAGES = {
   en: {
-    'app.title': 'Tool Ideas',
+    'app.title': 'Idea Forge',
     'app.sub': 'Suggest a tool for me to build. Drag to reorder, pin the ones you care about.',
     'tab.ideas': 'Ideas',
     'tab.settings': 'Settings',
@@ -110,7 +110,7 @@ const MESSAGES = {
     "status.Won't build": "Won't build",
   },
   pt: {
-    'app.title': 'Ideias de Ferramentas',
+    'app.title': 'Forja de Ideias',
     'app.sub': 'Sugira uma ferramenta para eu criar. Arraste para reordenar e fixe as que mais te interessam.',
     'tab.ideas': 'Ideias',
     'tab.settings': 'Configurações',

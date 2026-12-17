@@ -15,7 +15,7 @@ async function sendEmail(env, to, subject, text) {
     method: 'POST',
     headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
-      sender: { email: env.MAIL_FROM, name: env.MAIL_FROM_NAME || 'Tool Ideas' },
+      sender: { email: env.MAIL_FROM, name: env.MAIL_FROM_NAME || 'Idea Forge' },
       to: [{ email: to }],
       subject,
       textContent: text,
