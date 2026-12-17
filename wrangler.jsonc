@@ -10,5 +10,7 @@
   },
   // Cloudflare creates this database on the first deploy; no ID needed.
   "d1_databases": [{ "binding": "DB", "database_name": "tool-ideas" }],
+  // Keep variables added in the Cloudflare dashboard when a new version deploys.
+  "keep_vars": true,
   "observability": { "enabled": true }
 }

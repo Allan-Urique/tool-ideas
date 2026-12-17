@@ -68,6 +68,13 @@ You're never limited while logged in as owner. If spam still gets through, turn 
 
 Click **Owner login** at the bottom of the page and enter your `ADMIN_KEY`. The status becomes a dropdown, and opening an idea shows a field to link its GitHub repo and a delete button.
 
+## Troubleshooting
+
+Open `https://<your-site>/api/health`. It shows whether the database works and whether an owner key is set, without showing the key.
+
+- **"That key is not right" / `ownerKeySet: false`:** the key has to be on the Worker itself: **Workers & Pages → tool-ideas → Settings → Variables and Secrets**, named exactly `ADMIN_KEY`. The **Build → Variables** section is something else and the site can't see it. Saving a change there deploys a new version within a few seconds; reload the site afterwards.
+- **Ideas don't appear:** reload the page. Errors now show at the bottom of the screen; if one says the database binding is missing, check that the Worker has a D1 binding named `DB` under **Settings → Bindings**.
+
 ## Free plan limits
 
 Cloudflare's free plan allows 100,000 requests a day and a 500 MB database, far more than a group of friends will use. GitHub release lookups happen in each visitor's own browser, so GitHub's limit of 60 an hour applies per person. Brevo's free plan sends up to 300 emails a day.

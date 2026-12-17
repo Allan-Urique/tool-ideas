@@ -35,7 +35,7 @@ const releases = new Map();
 async function api(path, opts = {}) {
   const res = await fetch(path, {
     ...opts,
-    headers: { 'Content-Type': 'application/json', 'x-lang': lang, 'x-voter': store.voter, ...(store.key ? { 'x-admin-key': store.key } : {}) },
+    headers: { 'Content-Type': 'application/json', 'x-lang': lang, 'x-voter': store.voter, ...(store.key ? { 'x-admin-key': encodeURIComponent(store.key.trim()) } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   if (res.status === 204) return null;
@@ -369,8 +369,9 @@ async function stopWatching(idea) {
 $('#owner-btn').onclick = () => {
   if (config.admin) { store.key = ''; return load(); }
   dialog('#owner-dialog', async (f) => {
-    store.key = f.key.value;
-    const c = await api('/api/config');
+    store.key = f.key.value.trim();
+    let c;
+    try { c = await api('/api/config'); } catch (e) { store.key = ''; throw e; }
     if (!c.admin) { store.key = ''; throw new Error(t('owner.wrong')); }
     f.reset();
     load();
@@ -434,9 +435,30 @@ function applyLanguage() {
 
 // ---------- load ----------
 async function load() {
-  [config, ideas] = await Promise.all([api('/api/config'), api('/api/ideas')]);
+  try {
+    [config, ideas] = await Promise.all([api('/api/config'), api('/api/ideas')]);
+  } catch (e) {
+    toast(e.message);
+    throw e;
+  }
+  // A saved owner key that no longer works (for example after changing it) is dropped.
+  if (store.key && !config.admin) store.key = '';
   render();
 }
+
+// Small message at the bottom of the screen, for errors outside a dialog.
+function toast(msg) {
+  let el = $('#toast');
+  if (!el) {
+    el = Object.assign(document.createElement('div'), { id: 'toast', role: 'alert' });
+    document.body.append(el);
+  }
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (el.hidden = true), 6000);
+}
+window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || String(e.reason)));
 
 translatePage();
 document.title = t('app.title');

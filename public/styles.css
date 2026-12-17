@@ -145,3 +145,6 @@ footer { padding: 32px 16px; text-align: center; font-size: 13px; color: var(--m
 .btn.vote { gap: 4px; font-weight: 600; min-width: 48px; justify-content: center; }
 .btn.vote .arrow { font-size: 10px; }
 .btn.vote.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--card); color: var(--text);
+  border: 1px solid var(--accent); border-radius: 10px; padding: 10px 16px; box-shadow: var(--shadow); z-index: 50; max-width: 90vw; }

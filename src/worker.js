@@ -13,11 +13,21 @@ const json = (data, status = 200) =>
 const err = (lang, status, key) => json({ error: t(lang, key) }, status);
 const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
+// The page sends the key URL-encoded, so keys with accents or symbols survive the trip in a header.
+function decodeKey(v) {
+  try {
+    return decodeURIComponent(v || '').trim();
+  } catch {
+    return String(v || '').trim();
+  }
+}
+
 function isAdmin(req, env) {
-  const key = req.headers.get('x-admin-key') || '';
-  if (!env.ADMIN_KEY || !key) return false;
+  const key = decodeKey(req.headers.get('x-admin-key'));
+  const real = String(env.ADMIN_KEY || '').trim();
+  if (!real || !key) return false;
   const a = new TextEncoder().encode(key);
-  const b = new TextEncoder().encode(env.ADMIN_KEY);
+  const b = new TextEncoder().encode(real);
   return a.byteLength === b.byteLength && crypto.subtle.timingSafeEqual(a, b);
 }
 
@@ -68,6 +78,12 @@ async function handle(req, env, ctx) {
 
   if (path === '/api/config' && method === 'GET') {
     return json({ statuses: STATUSES, admin, channels: channels(env), turnstile: turnstileSiteKey(env) });
+  }
+
+  // Quick check that the database and owner key are set up. Shows no secrets.
+  if (path === '/api/health' && method === 'GET') {
+    const { n } = await db.prepare('SELECT COUNT(*) AS n FROM ideas').first();
+    return json({ ok: true, database: true, ideas: n, ownerKeySet: !!String(env.ADMIN_KEY || '').trim(), email: channels(env).email });
   }
 
   if (path === '/api/ideas' && method === 'GET') {
@@ -235,6 +251,7 @@ export default {
   async fetch(req, env, ctx) {
     const path = new URL(req.url).pathname;
     if (!path.startsWith('/api/') && !path.startsWith('/unwatch/')) return env.ASSETS.fetch(req);
+    if (!env.DB) return json({ ok: false, error: 'The DB database binding is missing. See README: Troubleshooting.' }, 500);
     try {
       await ensureSchema(env.DB);
       return await handle(req, env, ctx);
