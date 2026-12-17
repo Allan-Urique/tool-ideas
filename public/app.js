@@ -1,4 +1,4 @@
-// Front end for Idea Forge. Plain JS, no build step.
+// Front end for Tool Ideas. Plain JS, no build step.
 const $ = (sel, el = document) => el.querySelector(sel);
 const who = (name) => (name === 'Anonymous' ? t('anon') : name);
 const store = {
