@@ -3,7 +3,7 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const who = (name) => (name === 'Anonymous' ? t('anon') : name);
 const store = {
   get name() { return localStorage.getItem('name') || ''; },
-  set name(v) { localStorage.setItem('name', v); },
+  set name(v) { v.trim() ? localStorage.setItem('name', v.trim()) : localStorage.removeItem('name'); },
   get key() { return localStorage.getItem('ownerKey') || ''; },
   set key(v) { v ? localStorage.setItem('ownerKey', v) : localStorage.removeItem('ownerKey'); },
   // A random id for this browser, so each visitor gets one upvote per idea.
@@ -147,6 +147,7 @@ function card(idea) {
   vote.setAttribute('aria-pressed', String(idea.voted));
   vote.setAttribute('aria-label', `${vote.title} (${t('card.votes', { n: idea.vote_count })})`);
   vote.onclick = async () => {
+    if (!(await ensureName())) return;
     try {
       const updated = await api(`/api/ideas/${idea.id}/vote`, { method: 'POST', body: { up: !idea.voted } });
       Object.assign(idea, updated);
@@ -158,12 +159,19 @@ function card(idea) {
   const watching = store.watches()[idea.id];
   watchBtn.textContent = t(watching ? 'card.watching' : 'card.watch');
   watchBtn.classList.toggle('on', !!watching);
-  watchBtn.onclick = () => (watching ? stopWatching(idea) : openWatch(idea));
+  watchBtn.onclick = async () => {
+    if (watching) return stopWatching(idea);
+    if (await ensureName()) openWatch(idea);
+  };
 
   const pin = $('.pin', el);
   pin.textContent = t(idea.pinned ? 'card.unpin' : 'card.pin');
   pin.classList.toggle('on', idea.pinned);
-  pin.onclick = async () => { await api(`/api/ideas/${idea.id}/pin`, { method: 'POST', body: { pinned: !idea.pinned } }); load(); };
+  pin.onclick = async () => {
+    if (!(await ensureName())) return;
+    await api(`/api/ideas/${idea.id}/pin`, { method: 'POST', body: { pinned: !idea.pinned } });
+    load();
+  };
 
   $('.title', el).onclick = () => toggle(idea, el);
   if (open.has(idea.id)) openDetail(idea, el);
@@ -303,11 +311,8 @@ async function openDetail(idea, el) {
   const openedAt = Date.now();
   form.onsubmit = async (e) => {
     e.preventDefault();
-    let author = store.name;
-    if (!author) {
-      author = (prompt(t('comment.askName')) || '').trim();
-      if (author) store.name = author;
-    }
+    const author = await ensureName();
+    if (!author) return;
     try {
       await api(`/api/ideas/${idea.id}/comments`, {
         method: 'POST',
@@ -329,6 +334,24 @@ function commentText(c) {
 }
 
 // ---------- dialogs ----------
+// Resolves with the saved name, asking for one first if there isn't any. Resolves '' if they cancel.
+function ensureName() {
+  if (store.name) return Promise.resolve(store.name);
+  return new Promise((resolve) => {
+    let saved = '';
+    const form = dialog('#name-dialog', async (f) => {
+      const v = f.name.value.trim();
+      if (!v) throw new Error(t('name.required'));
+      store.name = v;
+      saved = store.name;
+      f.reset();
+      renderSettings();
+    });
+    $('#name-dialog').addEventListener('close', () => resolve(saved), { once: true });
+    form.name.focus();
+  });
+}
+
 function dialog(id, onOk) {
   const dlg = $(id);
   const form = $('form', dlg);
@@ -366,15 +389,15 @@ function setupTurnstile() {
   document.head.append(sc);
 }
 
-$('#add-btn').onclick = () => {
+$('#add-btn').onclick = async () => {
+  if (!(await ensureName())) return;
   const openedAt = Date.now();
   const form = dialog('#add-dialog', async (f) => {
-    store.name = f.author.value.trim() || store.name;
     const turnstile = config.turnstile && window.turnstile ? window.turnstile.getResponse(turnstileWidget) : '';
     try {
       await api('/api/ideas', {
         method: 'POST',
-        body: { title: f.title.value, description: f.description.value, author: f.author.value, website: f.website.value, elapsed: Date.now() - openedAt, turnstile },
+        body: { title: f.title.value, description: f.description.value, author: store.name, website: f.website.value, elapsed: Date.now() - openedAt, turnstile },
       });
     } finally {
       if (turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
@@ -383,7 +406,6 @@ $('#add-btn').onclick = () => {
     load();
   });
   setupTurnstile();
-  form.author.value = store.name;
   form.title.focus();
 };
 
@@ -391,15 +413,13 @@ function openWatch(idea) {
   const form = dialog('#watch-dialog', async (f) => {
     const { token } = await api(`/api/ideas/${idea.id}/watch`, {
       method: 'POST',
-      body: { name: f.name.value, email: f.email.value, whatsapp: f.whatsapp.value, whatsappKey: f.whatsappKey.value },
+      body: { name: store.name, email: f.email.value, whatsapp: f.whatsapp.value, whatsappKey: f.whatsappKey.value },
     });
-    if (f.name.value.trim()) store.name = f.name.value.trim();
     localStorage.setItem('contact', JSON.stringify({ email: f.email.value, whatsapp: f.whatsapp.value, whatsappKey: f.whatsappKey.value }));
     store.setWatch(idea.id, token);
     load();
   });
   $('h3', form).textContent = t('watch.title', { title: idea.title });
-  form.name.value = store.name;
   // Remember contact details so watching a second idea is one click.
   const c = JSON.parse(localStorage.getItem('contact') || '{}');
   form.email.value = c.email || '';
@@ -456,6 +476,9 @@ $('#tab-ideas').onclick = () => showTab('ideas');
 $('#tab-settings').onclick = () => showTab('settings');
 
 function renderSettings() {
+  const nameInput = $('#name-input');
+  if (document.activeElement !== nameInput) nameInput.value = store.name;
+  nameInput.oninput = () => { store.name = nameInput.value; };
   const langs = $('#lang-choice');
   langs.replaceChildren(...Object.entries(LANGS).map(([code, label]) => {
     const b = Object.assign(document.createElement('button'), { textContent: label });

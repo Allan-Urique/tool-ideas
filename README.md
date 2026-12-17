@@ -15,7 +15,7 @@ A small website where friends suggest tools for me to build.
 - Built-in **spam protection** for new ideas and comments, with nothing to set up (see below).
 - A **Settings** tab to switch between **English and Portuguese** and between the **dark** (default) and **light** themes. Each choice is saved in the visitor's browser, and notifications go out in the language the watcher was using.
 
-Friends don't need accounts: they type their name, and the browser remembers it.
+Friends don't need accounts. The first time someone adds an idea, comments, votes, pins or watches, the site asks for their name and the browser remembers it. They can change it in the **Settings** tab.
 
 Everything runs on free plans: [Cloudflare Workers](https://workers.cloudflare.com/) hosts the site and its [D1](https://developers.cloudflare.com/d1/) database (always on, no sleeping), [Brevo](https://www.brevo.com/) sends email (300 a day free), and [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/) sends WhatsApp messages (free for personal use).
 

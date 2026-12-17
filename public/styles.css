@@ -158,3 +158,7 @@ footer { padding: 32px 16px; text-align: center; font-size: 13px; color: var(--m
 .comment-tools .danger-text { color: var(--danger); }
 .comment-edit { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; }
 .comment-edit textarea { flex: 1; }
+
+/* Name field in Settings */
+label.setting-label { margin: 0; font-size: inherit; color: var(--text); }
+.name-input { width: min(280px, 100%); }

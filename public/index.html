@@ -49,6 +49,11 @@
   <main id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <div class="card settings">
       <div class="setting">
+        <label class="setting-label" for="name-input" data-i18n="settings.name">Your name</label>
+        <input id="name-input" class="name-input" maxlength="60" autocomplete="nickname" data-i18n-ph="settings.namePh">
+      </div>
+      <p class="hint" data-i18n="settings.nameHint"></p>
+      <div class="setting">
         <span class="setting-label" id="lang-label" data-i18n="settings.language">Language</span>
         <div class="segmented" id="lang-choice" role="radiogroup" aria-labelledby="lang-label"></div>
       </div>
@@ -67,13 +72,26 @@
     <button id="owner-btn" class="link">Owner login</button>
   </footer>
 
+  <!-- Asked once, the first time someone does something that needs a name -->
+  <dialog id="name-dialog">
+    <form method="dialog" id="name-form">
+      <h3 data-i18n="name.title">What's your name?</h3>
+      <p class="hint" data-i18n="name.hint"></p>
+      <label><span data-i18n="settings.name">Your name</span><input name="name" maxlength="60" autocomplete="nickname" data-i18n-ph="settings.namePh"></label>
+      <p class="error" hidden></p>
+      <div class="actions">
+        <button value="cancel" formnovalidate class="ghost" data-i18n="cancel">Cancel</button>
+        <button value="ok" class="primary" data-i18n="name.continue">Continue</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Add idea -->
   <dialog id="add-dialog">
     <form method="dialog" id="add-form">
       <h3 data-i18n="add.title">New idea</h3>
       <label><span data-i18n="add.name">Title</span><input name="title" maxlength="120" required data-i18n-ph="add.namePh"></label>
       <label><span data-i18n="add.details">Details</span><textarea name="description" rows="5" maxlength="4000" data-i18n-ph="add.detailsPh"></textarea></label>
-      <label><span data-i18n="add.author">Your name</span><input name="author" maxlength="60" data-i18n-ph="add.authorPh"></label>
       <!-- Spam trap: hidden from people, filled in by bots. -->
       <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <div id="turnstile" hidden></div>
@@ -90,7 +108,6 @@
     <form method="dialog" id="watch-form">
       <h3></h3>
       <p class="hint" data-i18n="watch.hint"></p>
-      <label><span data-i18n="watch.name">Your name</span><input name="name" maxlength="60"></label>
       <label class="ch-email"><span data-i18n="watch.email">Email</span><input name="email" type="email" maxlength="200" placeholder="you@example.com"></label>
       <fieldset class="ch-whatsapp">
         <legend data-i18n="watch.wa">WhatsApp</legend>
