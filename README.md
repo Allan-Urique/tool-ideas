@@ -1,2 +1,74 @@
-# tool-ideas
-Just a website so people can send tool ideals
+# Tool Ideas
+
+A small website where friends suggest tools for me to build.
+
+![Screenshot](docs/screenshot.png)
+
+- A list of ideas with an **+ Add idea** button at the top.
+- **Pin** ideas to a section at the top, and **drag** cards (⋮⋮ handle) to reorder them. Anyone can do both.
+- Every idea has a **status** (Idea, Planned, In progress, Testing, Released, Won't build). Only the owner changes it, and each change is posted to the comments.
+- **Comments** on every idea.
+- Each idea can link to a **GitHub repo**. When that repo has a release, a **Download** button appears for the latest one.
+- **Watch** an idea to get an email and/or WhatsApp message whenever someone comments or the status changes. Each message has a one-click "stop watching" link.
+
+Friends don't need accounts: they type their name, and the browser remembers it.
+
+Everything runs on free plans: [Cloudflare Workers](https://workers.cloudflare.com/) hosts the site and its [D1](https://developers.cloudflare.com/d1/) database (always on, no sleeping), [Brevo](https://www.brevo.com/) sends email (300 a day free), and [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/) sends WhatsApp messages (free for personal use).
+
+## Put it online (about 10 minutes, free)
+
+1. **Create a free Cloudflare account** at [dash.cloudflare.com/sign-up](https://dash.cloudflare.com/sign-up). No card needed.
+2. **Connect this repo:** in the dashboard go to **Workers & Pages → Create → Import a repository**, connect GitHub, and pick this repo. Keep the defaults (deploy command `npx wrangler deploy`) and click **Deploy**. Cloudflare creates the database by itself on the first deploy.
+3. **Set your owner key:** open the new Worker → **Settings → Variables and Secrets → Add**, type `ADMIN_KEY`, choose **Secret**, and enter a password you pick. Save; it redeploys.
+4. **Open the site** at the `https://tool-ideas.<your-name>.workers.dev` address shown on the Worker's page, and share it with your friends.
+
+From then on, every push to `main` redeploys the site automatically.
+
+Instead of steps 2 and 3 you can use this button. It copies the repo into your GitHub account and asks for the settings on the way:
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Allan-Urique/tool-ideas)
+
+### Turn on email notifications (optional, free)
+
+1. Create a free account at [brevo.com](https://www.brevo.com/).
+2. Under **Senders, Domains & Dedicated IPs → Senders**, add and verify the email address the messages should come from.
+3. Under **SMTP & API → API Keys**, create an API key.
+4. In the Worker's **Variables and Secrets**, add `BREVO_API_KEY` (secret) and `MAIL_FROM` (the verified address). Optionally add `MAIL_FROM_NAME`.
+
+Until these are set, the watch form only offers WhatsApp.
+
+Tip: messages sent from a free Gmail or Outlook address through another service sometimes land in spam. If that happens, ask friends to mark the first one as "not spam", or verify a domain of your own in Brevo.
+
+### WhatsApp notifications
+
+There's no setup for you. WhatsApp's official API charges for messages, so this uses CallMeBot's free service instead. Each friend who wants WhatsApp alerts does this once:
+
+1. Open [CallMeBot's page](https://www.callmebot.com/blog/free-api-whatsapp-messages/) and save the bot's number in their contacts.
+2. Send it the WhatsApp message `I allow callmebot to send me messages`.
+3. Paste the key it replies with into the **Watch** form, along with their number.
+
+CallMeBot is a free hobby service: it is meant for personal use, sometimes stops taking new people for a while, and messages can be slow. Email is the more dependable channel.
+
+## Owner mode
+
+Click **Owner login** at the bottom of the page and enter your `ADMIN_KEY`. The status becomes a dropdown, and opening an idea shows a field to link its GitHub repo and a delete button.
+
+## Free plan limits
+
+Cloudflare's free plan allows 100,000 requests a day and a 500 MB database, far more than a group of friends will use. GitHub release lookups happen in each visitor's own browser, so GitHub's limit of 60 an hour applies per person. Brevo's free plan sends up to 300 emails a day.
+
+## Run it on your computer
+
+```sh
+npm install
+cp .dev.vars.example .dev.vars   # then set ADMIN_KEY
+npm run dev                      # http://localhost:8787
+```
+
+## How it's built
+
+- `public/`: the page (plain HTML, CSS and JavaScript, with [SortableJS](https://github.com/SortableJS/Sortable) for dragging).
+- `src/worker.js`: the API, running on Cloudflare Workers.
+- `src/schema.js`: creates the database tables on first run, so there are no migrations to apply.
+- `src/notify.js`: email (Brevo) and WhatsApp (CallMeBot) notifications.
+- `wrangler.jsonc`: Cloudflare settings.

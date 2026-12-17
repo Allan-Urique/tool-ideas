@@ -1,0 +1,27 @@
+{
+  "name": "tool-ideas",
+  "version": "1.0.0",
+  "description": "A site where friends suggest tools to build",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "private": true,
+  "devDependencies": {
+    "wrangler": "^4.175.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_KEY": {
+        "description": "A secret key you pick. Type it into Owner login on the site to change statuses and link repos."
+      },
+      "BREVO_API_KEY": {
+        "description": "Optional. A free Brevo API key, for email notifications."
+      },
+      "MAIL_FROM": {
+        "description": "Optional. The sender address you verified in Brevo."
+      }
+    }
+  },
+  "type": "module"
+}

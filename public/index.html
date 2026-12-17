@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tool Ideas</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Tool Ideas</h1>
+      <p class="sub">Suggest a tool for me to build. Drag to reorder, pin the ones you care about.</p>
+    </div>
+    <button id="add-btn" class="primary">+ Add idea</button>
+  </header>
+
+  <main>
+    <section id="pinned-section" hidden>
+      <h2>Pinned</h2>
+      <ul id="pinned-list" class="list"></ul>
+    </section>
+    <section>
+      <h2 id="all-heading">Ideas</h2>
+      <ul id="idea-list" class="list"></ul>
+      <p id="empty" class="empty" hidden>No ideas yet. Be the first to add one.</p>
+    </section>
+  </main>
+
+  <footer>
+    <button id="owner-btn" class="link">Owner login</button>
+  </footer>
+
+  <!-- Add idea -->
+  <dialog id="add-dialog">
+    <form method="dialog" id="add-form">
+      <h3>New idea</h3>
+      <label>Title<input name="title" maxlength="120" required placeholder="A tool that..."></label>
+      <label>Details<textarea name="description" rows="5" maxlength="4000" placeholder="What should it do? Who is it for?"></textarea></label>
+      <label>Your name<input name="author" maxlength="60" placeholder="So I know who to thank"></label>
+      <p class="error" hidden></p>
+      <div class="actions">
+        <button value="cancel" formnovalidate class="ghost">Cancel</button>
+        <button value="ok" class="primary">Add idea</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Watch -->
+  <dialog id="watch-dialog">
+    <form method="dialog" id="watch-form">
+      <h3>Watch this idea</h3>
+      <p class="hint">Get a message when someone comments or the status changes.</p>
+      <label>Your name<input name="name" maxlength="60"></label>
+      <label class="ch-email">Email (optional)<input name="email" type="email" maxlength="200" placeholder="you@example.com"></label>
+      <fieldset class="ch-whatsapp">
+        <legend>WhatsApp (optional)</legend>
+        <p class="hint">WhatsApp messages come through the free CallMeBot service. Once, send it
+          "I allow callmebot to send me messages" on WhatsApp and it replies with your key.
+          <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener">Get the number and steps</a>.</p>
+        <label>WhatsApp number<input name="whatsapp" type="tel" maxlength="30" placeholder="+5511999998888"></label>
+        <label>CallMeBot key<input name="whatsappKey" maxlength="40" inputmode="numeric" placeholder="123456"></label>
+      </fieldset>
+      <p class="error" hidden></p>
+      <div class="actions">
+        <button value="cancel" formnovalidate class="ghost">Cancel</button>
+        <button value="ok" class="primary">Start watching</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Owner login -->
+  <dialog id="owner-dialog">
+    <form method="dialog" id="owner-form">
+      <h3>Owner login</h3>
+      <label>Owner key<input name="key" type="password" autocomplete="current-password"></label>
+      <p class="error" hidden></p>
+      <div class="actions">
+        <button value="cancel" formnovalidate class="ghost">Cancel</button>
+        <button value="ok" class="primary">Log in</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="idea-tpl">
+    <li class="card">
+      <div class="row">
+        <span class="handle" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span>
+        <div class="main">
+          <button class="title link"></button>
+          <div class="meta"></div>
+        </div>
+        <div class="buttons">
+          <span class="status-wrap"></span>
+          <a class="btn download" hidden>Download</a>
+          <button class="btn watch">Watch</button>
+          <button class="btn pin" title="Pin to top">Pin</button>
+        </div>
+      </div>
+      <div class="detail" hidden>
+        <p class="desc"></p>
+        <div class="owner-tools" hidden>
+          <label>GitHub repo<input class="repo-input" placeholder="owner/repo or github.com link"></label>
+          <button class="btn save-repo">Save</button>
+          <button class="btn danger delete">Delete idea</button>
+        </div>
+        <p class="repo-line"></p>
+        <ul class="comments"></ul>
+        <form class="comment-form">
+          <textarea name="body" rows="2" maxlength="4000" placeholder="Add a comment" required></textarea>
+          <button class="primary">Comment</button>
+        </form>
+      </div>
+    </li>
+  </template>
+
+  <script src="/vendor/Sortable.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

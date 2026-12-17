@@ -1,0 +1,303 @@
+// Front end for Tool Ideas. Plain JS, no build step.
+const $ = (sel, el = document) => el.querySelector(sel);
+const store = {
+  get name() { return localStorage.getItem('name') || ''; },
+  set name(v) { localStorage.setItem('name', v); },
+  get key() { return localStorage.getItem('ownerKey') || ''; },
+  set key(v) { v ? localStorage.setItem('ownerKey', v) : localStorage.removeItem('ownerKey'); },
+  watches() { return JSON.parse(localStorage.getItem('watches') || '{}'); },
+  setWatch(id, token) {
+    const w = store.watches();
+    token ? (w[id] = token) : delete w[id];
+    localStorage.setItem('watches', JSON.stringify(w));
+  },
+};
+
+let config = { statuses: [], admin: false, channels: {} };
+let ideas = [];
+const open = new Set();
+const releases = new Map();
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(store.key ? { 'x-admin-key': store.key } : {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+function ago(sqlDate) {
+  const d = new Date(sqlDate.replace(' ', 'T') + 'Z');
+  const s = (Date.now() - d) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
+  return d.toLocaleDateString();
+}
+
+// ---------- rendering ----------
+function render() {
+  const pinned = ideas.filter((i) => i.pinned);
+  const rest = ideas.filter((i) => !i.pinned);
+  $('#pinned-section').hidden = pinned.length === 0;
+  $('#all-heading').textContent = pinned.length ? 'Everything else' : 'Ideas';
+  $('#empty').hidden = ideas.length > 0;
+  fill($('#pinned-list'), pinned);
+  fill($('#idea-list'), rest);
+  $('#owner-btn').textContent = config.admin ? 'Log out (owner)' : 'Owner login';
+}
+
+function fill(list, items) {
+  list.replaceChildren(...items.map(card));
+}
+
+function card(idea) {
+  const el = $('#idea-tpl').content.firstElementChild.cloneNode(true);
+  el.dataset.id = idea.id;
+  el.id = `idea-${idea.id}`;
+  $('.title', el).textContent = idea.title;
+  $('.meta', el).textContent = `by ${idea.author} · ${ago(idea.created_at)} · ${idea.comment_count} comment${idea.comment_count === 1 ? '' : 's'}`;
+
+  // Status: a dropdown for the owner, a badge for everyone else.
+  const wrap = $('.status-wrap', el);
+  if (config.admin) {
+    const sel = document.createElement('select');
+    sel.className = 'status';
+    sel.title = 'Change status';
+    for (const s of config.statuses) sel.add(new Option(s, s, false, s === idea.status));
+    sel.dataset.s = idea.status;
+    sel.onchange = async () => {
+      try { await api(`/api/ideas/${idea.id}/status`, { method: 'POST', body: { status: sel.value } }); await load(); }
+      catch (e) { alert(e.message); }
+    };
+    wrap.append(sel);
+  } else {
+    const b = document.createElement('span');
+    b.className = 'status';
+    b.dataset.s = idea.status;
+    b.textContent = idea.status;
+    wrap.append(b);
+  }
+
+  // Download: only shows once the linked repo has a release.
+  const dl = $('.download', el);
+  if (idea.repo) showRelease(idea, dl, el);
+
+  const watchBtn = $('.watch', el);
+  const watching = store.watches()[idea.id];
+  watchBtn.textContent = watching ? 'Watching' : 'Watch';
+  watchBtn.classList.toggle('on', !!watching);
+  watchBtn.onclick = () => (watching ? stopWatching(idea) : openWatch(idea));
+
+  const pin = $('.pin', el);
+  pin.textContent = idea.pinned ? 'Unpin' : 'Pin';
+  pin.classList.toggle('on', idea.pinned);
+  pin.onclick = async () => { await api(`/api/ideas/${idea.id}/pin`, { method: 'POST', body: { pinned: !idea.pinned } }); load(); };
+
+  $('.title', el).onclick = () => toggle(idea, el);
+  if (open.has(idea.id)) openDetail(idea, el);
+  return el;
+}
+
+// Asked from each visitor's browser, so GitHub's limit (60 lookups an hour) applies per person.
+async function fetchRelease(repo) {
+  const key = `release:${repo}`;
+  const hit = JSON.parse(sessionStorage.getItem(key) || 'null');
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.release;
+  const r = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
+  let release = null;
+  if (r.status === 404) release = null;
+  else if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+  else {
+    const j = await r.json();
+    release = {
+      tag: j.tag_name, name: j.name || j.tag_name, url: j.html_url, published_at: j.published_at,
+      assets: (j.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url })),
+    };
+  }
+  sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), release }));
+  return release;
+}
+
+async function showRelease(idea, dl, el) {
+  let r;
+  if (releases.has(idea.repo)) r = releases.get(idea.repo);
+  else {
+    try { r = await fetchRelease(idea.repo); releases.set(idea.repo, r); }
+    catch { $('.repo-line', el).textContent = `Repo: ${idea.repo} · couldn't check GitHub right now`; return; }
+  }
+  const line = $('.repo-line', el);
+  if (!r) {
+    line.textContent = `Repo: ${idea.repo} · no release yet`;
+    return;
+  }
+  // One file: download it directly. Several or none: open the release page to choose.
+  dl.href = r.assets.length === 1 ? r.assets[0].url : r.url;
+  dl.target = '_blank';
+  dl.rel = 'noopener';
+  dl.title = `${r.name} (${r.tag})`;
+  dl.textContent = `Download ${r.tag}`;
+  dl.hidden = false;
+  line.textContent = `Repo: ${idea.repo} · latest release ${r.tag}, ${ago(r.published_at.replace('T', ' ').replace('Z', ''))}`;
+}
+
+function toggle(idea, el) {
+  if (open.has(idea.id)) { open.delete(idea.id); $('.detail', el).hidden = true; }
+  else { open.add(idea.id); openDetail(idea, el); }
+}
+
+async function openDetail(idea, el) {
+  const d = $('.detail', el);
+  d.hidden = false;
+  $('.desc', el).textContent = idea.description || 'No details given.';
+  if (!idea.repo) $('.repo-line', el).textContent = 'No GitHub repo linked yet.';
+
+  if (config.admin) {
+    const tools = $('.owner-tools', el);
+    tools.hidden = false;
+    const input = $('.repo-input', el);
+    input.value = idea.repo;
+    $('.save-repo', el).onclick = async () => {
+      try { await api(`/api/ideas/${idea.id}`, { method: 'PATCH', body: { repo: input.value } }); releases.clear(); sessionStorage.clear(); load(); }
+      catch (e) { alert(e.message); }
+    };
+    $('.delete', el).onclick = async () => {
+      if (!confirm(`Delete "${idea.title}" and its comments?`)) return;
+      await api(`/api/ideas/${idea.id}`, { method: 'DELETE' });
+      load();
+    };
+  }
+
+  const comments = await api(`/api/ideas/${idea.id}/comments`);
+  $('.comments', el).replaceChildren(...comments.map((c) => {
+    const li = document.createElement('li');
+    if (c.kind === 'status') li.className = 'status-note';
+    const who = Object.assign(document.createElement('span'), { className: 'who', textContent: c.author });
+    const when = Object.assign(document.createElement('span'), { className: 'when', textContent: ago(c.created_at) });
+    const body = Object.assign(document.createElement('div'), { className: 'body', textContent: c.body });
+    li.append(who, when, body);
+    return li;
+  }));
+
+  const form = $('.comment-form', el);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    let author = store.name;
+    if (!author) {
+      author = (prompt('Your name, shown with your comment:') || '').trim();
+      if (author) store.name = author;
+    }
+    try {
+      await api(`/api/ideas/${idea.id}/comments`, {
+        method: 'POST',
+        body: { body: form.body.value, author, watchToken: store.watches()[idea.id] },
+      });
+      form.reset();
+      load();
+    } catch (err) { alert(err.message); }
+  };
+}
+
+// ---------- dialogs ----------
+function dialog(id, onOk) {
+  const dlg = $(id);
+  const form = $('form', dlg);
+  const err = $('.error', form);
+  form.onsubmit = async (e) => {
+    if (e.submitter?.value !== 'ok') return;
+    e.preventDefault();
+    err.hidden = true;
+    try { await onOk(form); dlg.close(); }
+    catch (x) { err.textContent = x.message; err.hidden = false; }
+  };
+  err.hidden = true;
+  dlg.showModal();
+  return form;
+}
+
+$('#add-btn').onclick = () => {
+  const form = dialog('#add-dialog', async (f) => {
+    store.name = f.author.value.trim() || store.name;
+    await api('/api/ideas', { method: 'POST', body: { title: f.title.value, description: f.description.value, author: f.author.value } });
+    f.reset();
+    load();
+  });
+  form.author.value = store.name;
+  form.title.focus();
+};
+
+function openWatch(idea) {
+  const form = dialog('#watch-dialog', async (f) => {
+    const { token } = await api(`/api/ideas/${idea.id}/watch`, {
+      method: 'POST',
+      body: { name: f.name.value, email: f.email.value, whatsapp: f.whatsapp.value, whatsappKey: f.whatsappKey.value },
+    });
+    if (f.name.value.trim()) store.name = f.name.value.trim();
+    localStorage.setItem('contact', JSON.stringify({ email: f.email.value, whatsapp: f.whatsapp.value, whatsappKey: f.whatsappKey.value }));
+    store.setWatch(idea.id, token);
+    load();
+  });
+  $('h3', form).textContent = `Watch "${idea.title}"`;
+  form.name.value = store.name;
+  // Remember contact details so watching a second idea is one click.
+  const c = JSON.parse(localStorage.getItem('contact') || '{}');
+  form.email.value = c.email || '';
+  form.whatsapp.value = c.whatsapp || '';
+  form.whatsappKey.value = c.whatsappKey || '';
+  $('.ch-email', form).hidden = !config.channels.email;
+}
+
+async function stopWatching(idea) {
+  if (!confirm(`Stop watching "${idea.title}"?`)) return;
+  await api(`/api/watch/${store.watches()[idea.id]}`, { method: 'DELETE' });
+  store.setWatch(idea.id, null);
+  load();
+}
+
+$('#owner-btn').onclick = () => {
+  if (config.admin) { store.key = ''; return load(); }
+  dialog('#owner-dialog', async (f) => {
+    store.key = f.key.value;
+    const c = await api('/api/config');
+    if (!c.admin) { store.key = ''; throw new Error('That key is not right'); }
+    f.reset();
+    load();
+  });
+};
+
+// ---------- drag to reorder ----------
+for (const id of ['#pinned-list', '#idea-list']) {
+  Sortable.create($(id), {
+    handle: '.handle',
+    animation: 150,
+    onEnd: async () => {
+      // Save the whole order: pinned first, then the rest.
+      const ids = [...document.querySelectorAll('#pinned-list > li, #idea-list > li')].map((li) => Number(li.dataset.id));
+      await api('/api/reorder', { method: 'POST', body: { ids } });
+      load();
+    },
+  });
+}
+
+// ---------- load ----------
+async function load() {
+  [config, ideas] = await Promise.all([api('/api/config'), api('/api/ideas')]);
+  render();
+}
+
+load().then(() => {
+  // Links in notifications point at #idea-N: open that one.
+  const m = location.hash.match(/^#idea-(\d+)$/);
+  if (m) {
+    const el = document.getElementById(`idea-${m[1]}`);
+    const idea = ideas.find((i) => i.id === Number(m[1]));
+    if (el && idea) { toggle(idea, el); el.scrollIntoView({ block: 'center' }); }
+  }
+});
+// Pick up changes from friends every 30 seconds.
+setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('textarea, input')) load(); }, 30000);
