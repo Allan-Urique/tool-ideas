@@ -4,9 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tool Ideas">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Tool Ideas</title>
   <!-- Apply the saved theme before the page paints, so there's no flash. Dark is the default. -->
-  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';</script>
+  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; if (localStorage.getItem('theme') === 'light') document.addEventListener('DOMContentLoaded', () => (document.querySelector('meta[name=theme-color]').content = '#f7f5f5'));</script>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -69,8 +77,22 @@
   </main>
 
   <footer>
+    <button id="install-btn" class="link install" hidden><span aria-hidden="true">⤓</span> <span data-i18n="install.button">Install app</span></button>
     <button id="owner-btn" class="link">Owner login</button>
   </footer>
+
+  <!-- iPhone and iPad have no install prompt, so this explains how to do it by hand -->
+  <dialog id="install-dialog">
+    <form method="dialog">
+      <h3 data-i18n="install.title">Add to your home screen</h3>
+      <ol class="steps">
+        <li data-i18n="install.ios1">Tap the Share button in Safari's toolbar.</li>
+        <li data-i18n="install.ios2">Scroll down and tap "Add to Home Screen".</li>
+        <li data-i18n="install.ios3">Tap "Add".</li>
+      </ol>
+      <div class="actions"><button value="ok" class="primary" data-i18n="install.ok">Got it</button></div>
+    </form>
+  </dialog>
 
   <!-- Asked once, the first time someone does something that needs a name -->
   <dialog id="name-dialog">

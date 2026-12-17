@@ -13,6 +13,7 @@ A small website where friends suggest tools for me to build.
 
 - **Upvote** ideas (one vote per person), **filter** by status, and **sort** by your order, most votes or newest.
 - Built-in **spam protection** for new ideas and comments, with nothing to set up (see below).
+- An **Install app** link in the footer to add the site to the home screen or desktop (Android, Windows, Mac Chrome/Edge). On iPhone and iPad, which have no install prompt, it shows the Share → Add to Home Screen steps. It hides itself once installed.
 - A **Settings** tab to switch between **English and Portuguese** and between the **dark** (default) and **light** themes. Each choice is saved in the visitor's browser, and notifications go out in the language the watcher was using.
 
 Friends don't need accounts. The first time someone adds an idea, comments, votes, pins or watches, the site asks for their name and the browser remembers it. They can change it in the **Settings** tab.
@@ -100,4 +101,5 @@ npm run dev                      # http://localhost:8787
 - `src/guard.js`: spam protection.
 - `src/notify.js`: email (Brevo) and WhatsApp (CallMeBot) notifications.
 - `public/i18n.js` and `src/i18n.js`: English and Portuguese text for the page and for notifications.
+- `public/manifest.webmanifest`, `public/sw.js`, `public/icons/`: make the site installable as an app. The service worker always loads from the network first, so new versions show up right away; it only keeps the page for when you're offline.
 - `wrangler.jsonc`: Cloudflare settings.

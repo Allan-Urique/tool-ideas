@@ -506,6 +506,7 @@ function renderSettings() {
     b.onclick = () => {
       document.documentElement.dataset.theme = b.dataset.themeValue;
       localStorage.setItem('theme', b.dataset.themeValue);
+      $('meta[name=theme-color]').content = b.dataset.themeValue === 'light' ? '#f7f5f5' : '#0b0b0c';
       renderSettings();
     };
   });
@@ -558,6 +559,39 @@ load().then(() => {
     const idea = ideas.find((i) => i.id === Number(m[1]));
     if (el && idea) { toggle(idea, el); el.scrollIntoView({ block: 'center' }); }
   }
-});
+}).catch(() => {}); // the error is already shown on screen by load()
 // Pick up changes from friends every 30 seconds.
 setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('textarea, input')) load(); }, 30000);
+
+// ---------- install as an app ----------
+// Chrome, Edge and Android offer an install prompt; iPhone and iPad have none, so we explain the manual steps.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+const installBtn = $('#install-btn');
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let installPrompt = null;
+
+function updateInstallButton() {
+  installBtn.hidden = isInstalled() || !(installPrompt || isIOS());
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); // keep the browser's own banner away; the button in the footer does it instead
+  installPrompt = e;
+  updateInstallButton();
+});
+window.addEventListener('appinstalled', () => { installPrompt = null; updateInstallButton(); });
+
+installBtn.onclick = async () => {
+  if (installPrompt) {
+    const p = installPrompt;
+    installPrompt = null;
+    p.prompt();
+    await p.userChoice.catch(() => {});
+    updateInstallButton();
+  } else if (isIOS()) {
+    $('#install-dialog').showModal();
+  }
+};
+updateInstallButton();

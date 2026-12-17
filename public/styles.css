@@ -166,3 +166,9 @@ label.setting-label { margin: 0; font-size: inherit; color: var(--text); }
 /* Owner comments: a light tint, a thin accent edge and a small emoji by the name */
 .comments li.by-owner { background: var(--accent-soft); border-left: 3px solid var(--accent); }
 .owner-badge { margin-left: 4px; font-size: 14px; cursor: help; }
+
+/* Install button: a quiet link in the footer, shown only when installing is possible */
+footer { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.install { color: var(--muted); }
+.install:hover, #owner-btn:hover { color: var(--text); text-decoration: underline; }
+.steps { padding-left: 20px; margin: 0 0 12px; display: grid; gap: 8px; }
