@@ -139,10 +139,20 @@
       <div class="detail" hidden>
         <p class="desc"></p>
         <div class="owner-tools" hidden>
-          <label><span data-i18n="detail.repo">GitHub repo</span><input class="repo-input" data-i18n-ph="detail.repoPh"></label>
-          <button class="btn save-repo" data-i18n="detail.save">Save</button>
+          <button class="btn edit" data-i18n="edit.open">Edit idea</button>
           <button class="btn danger delete" data-i18n="detail.delete">Delete idea</button>
         </div>
+        <form class="edit-form" hidden>
+          <label><span data-i18n="add.name">Title</span><input name="title" maxlength="120" required></label>
+          <label><span data-i18n="add.details">Details</span><textarea name="description" rows="5" maxlength="4000"></textarea></label>
+          <label><span data-i18n="edit.author">Suggested by</span><input name="author" maxlength="60"></label>
+          <label><span data-i18n="detail.repo">GitHub repo</span><input name="repo" data-i18n-ph="detail.repoPh"></label>
+          <p class="error" hidden></p>
+          <div class="actions">
+            <button type="button" class="ghost cancel-edit" data-i18n="cancel">Cancel</button>
+            <button class="primary" data-i18n="detail.save">Save</button>
+          </div>
+        </form>
         <p class="repo-line"></p>
         <ul class="comments"></ul>
         <form class="comment-form">

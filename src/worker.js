@@ -127,6 +127,7 @@ async function handle(req, env, ctx) {
       const vals = [];
       if ('title' in b) sets.push('title = ?'), vals.push(clean(b.title, 120) || idea.title);
       if ('description' in b) sets.push('description = ?'), vals.push(clean(b.description, 4000));
+      if ('author' in b) sets.push('author = ?'), vals.push(clean(b.author, 60) || 'Anonymous');
       if ('repo' in b) {
         const repo = parseRepo(b.repo);
         if (repo === null) return fail(400, 'err.repo');
@@ -226,6 +227,20 @@ async function handle(req, env, ctx) {
       later(watchStarted(env, req, idea, w));
       return json({ token: w.token }, 201);
     }
+  }
+
+  // Owner-only: edit or delete any comment.
+  if ((m = path.match(/^\/api\/comments\/(\d+)$/)) && (method === 'PATCH' || method === 'DELETE')) {
+    if (!admin) return fail(403, 'err.owner');
+    const cid = Number(m[1]);
+    if (method === 'DELETE') {
+      await db.prepare('DELETE FROM comments WHERE id = ?').bind(cid).run();
+      return new Response(null, { status: 204 });
+    }
+    const text = clean((await body(req)).body, 4000);
+    if (!text) return fail(400, 'err.empty');
+    const c = await db.prepare('UPDATE comments SET body = ? WHERE id = ? RETURNING *').bind(text, cid).first();
+    return c ? json(c) : fail(404, 'err.notFound');
   }
 
   if ((m = path.match(/^\/api\/watch\/(\w+)$/)) && method === 'DELETE') {

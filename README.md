@@ -66,7 +66,11 @@ You're never limited while logged in as owner. If spam still gets through, turn 
 
 ## Owner mode
 
-Click **Owner login** at the bottom of the page and enter your `ADMIN_KEY`. The status becomes a dropdown, and opening an idea shows a field to link its GitHub repo and a delete button.
+Click **Owner login** at the bottom of the page and enter your `ADMIN_KEY`. Then:
+
+- The status becomes a dropdown.
+- Opening an idea shows **Edit idea** (title, details, who suggested it, GitHub repo) and **Delete idea**.
+- Every comment gets **Edit** and **Delete** links.
 
 ## Troubleshooting
 

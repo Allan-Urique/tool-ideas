@@ -224,17 +224,37 @@ async function openDetail(idea, el) {
   if (!idea.repo) $('.repo-line', el).textContent = t('detail.noRepo');
 
   if (config.admin) {
-    const tools = $('.owner-tools', el);
-    tools.hidden = false;
-    const input = $('.repo-input', el);
-    input.value = idea.repo;
-    $('.save-repo', el).onclick = async () => {
-      try { await api(`/api/ideas/${idea.id}`, { method: 'PATCH', body: { repo: input.value } }); releases.clear(); sessionStorage.clear(); load(); }
-      catch (e) { alert(e.message); }
+    $('.owner-tools', el).hidden = false;
+    const form = $('.edit-form', el);
+    const err = $('.error', form);
+    const view = [$('.desc', el), $('.owner-tools', el)];
+    $('.edit', el).onclick = () => {
+      form.title.value = idea.title;
+      form.description.value = idea.description;
+      form.author.value = idea.author;
+      form.repo.value = idea.repo;
+      err.hidden = true;
+      form.hidden = false;
+      view.forEach((v) => (v.hidden = true));
+      form.title.focus();
+    };
+    $('.cancel-edit', el).onclick = () => { form.hidden = true; view.forEach((v) => (v.hidden = false)); };
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api(`/api/ideas/${idea.id}`, {
+          method: 'PATCH',
+          body: { title: form.title.value, description: form.description.value, author: form.author.value, repo: form.repo.value },
+        });
+        releases.clear();
+        sessionStorage.clear();
+        load();
+      } catch (x) { err.textContent = x.message; err.hidden = false; }
     };
     $('.delete', el).onclick = async () => {
       if (!confirm(t('detail.deleteAsk', { title: idea.title }))) return;
       await api(`/api/ideas/${idea.id}`, { method: 'DELETE' });
+      open.delete(idea.id);
       load();
     };
   }
@@ -247,6 +267,35 @@ async function openDetail(idea, el) {
     const when = Object.assign(document.createElement('span'), { className: 'when', textContent: ago(c.created_at) });
     const body = Object.assign(document.createElement('div'), { className: 'body', textContent: commentText(c) });
     li.append(name, when, body);
+    // Owner: edit or delete any comment.
+    if (config.admin) {
+      const tools = Object.assign(document.createElement('span'), { className: 'comment-tools' });
+      const edit = Object.assign(document.createElement('button'), { className: 'link', textContent: t('comment.edit') });
+      const del = Object.assign(document.createElement('button'), { className: 'link danger-text', textContent: t('comment.delete') });
+      edit.onclick = () => {
+        const box = Object.assign(document.createElement('textarea'), { value: c.body, rows: 3, maxLength: 4000 });
+        const save = Object.assign(document.createElement('button'), { className: 'btn', textContent: t('detail.save') });
+        const cancel = Object.assign(document.createElement('button'), { className: 'btn', textContent: t('cancel') });
+        const row = Object.assign(document.createElement('div'), { className: 'comment-edit' });
+        row.append(box, save, cancel);
+        body.replaceWith(row);
+        tools.hidden = true;
+        box.focus();
+        cancel.onclick = () => { row.replaceWith(body); tools.hidden = false; };
+        save.onclick = async () => {
+          try { await api(`/api/comments/${c.id}`, { method: 'PATCH', body: { body: box.value } }); load(); }
+          catch (x) { toast(x.message); }
+        };
+      };
+      del.onclick = async () => {
+        if (!confirm(t('comment.deleteAsk'))) return;
+        try { await api(`/api/comments/${c.id}`, { method: 'DELETE' }); load(); }
+        catch (x) { toast(x.message); }
+      };
+      // Status notes are generated, so they can be deleted but not edited.
+      if (c.kind === 'status') tools.append(del); else tools.append(edit, del);
+      li.insertBefore(tools, body);
+    }
     return li;
   }));
 
@@ -435,6 +484,7 @@ function applyLanguage() {
 
 // ---------- load ----------
 async function load() {
+  const sentKey = store.key;
   try {
     [config, ideas] = await Promise.all([api('/api/config'), api('/api/ideas')]);
   } catch (e) {
@@ -442,7 +492,8 @@ async function load() {
     throw e;
   }
   // A saved owner key that no longer works (for example after changing it) is dropped.
-  if (store.key && !config.admin) store.key = '';
+  // (Only if the key wasn't changed while this request was in flight, e.g. by logging in.)
+  if (sentKey && sentKey === store.key && !config.admin) store.key = '';
   render();
 }
 

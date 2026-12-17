@@ -148,3 +148,13 @@ footer { padding: 32px 16px; text-align: center; font-size: 13px; color: var(--m
 
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--card); color: var(--text);
   border: 1px solid var(--accent); border-radius: 10px; padding: 10px 16px; box-shadow: var(--shadow); z-index: 50; max-width: 90vw; }
+
+/* Owner editing */
+.edit-form { background: var(--card-2); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+.comments li { position: relative; }
+.comment-tools { float: right; display: inline-flex; gap: 10px; font-size: 12px; }
+.comment-tools .link { color: var(--muted); }
+.comment-tools .link:hover { color: var(--text); text-decoration: underline; }
+.comment-tools .danger-text { color: var(--danger); }
+.comment-edit { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; }
+.comment-edit textarea { flex: 1; }
