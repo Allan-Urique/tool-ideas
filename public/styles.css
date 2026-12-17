@@ -163,7 +163,6 @@ footer { padding: 32px 16px; text-align: center; font-size: 13px; color: var(--m
 label.setting-label { margin: 0; font-size: inherit; color: var(--text); }
 .name-input { width: min(280px, 100%); }
 
-/* Owner comments: tinted card and a playful badge */
-.comments li.by-owner { background: var(--accent-soft); border: 1px dashed var(--accent); }
-.owner-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
-  background: var(--accent); color: var(--accent-text); transform: rotate(-2deg); vertical-align: 1px; }
+/* Owner comments: a light tint, a thin accent edge and a small emoji by the name */
+.comments li.by-owner { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.owner-badge { margin-left: 4px; font-size: 14px; cursor: help; }

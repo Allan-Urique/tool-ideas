@@ -1,6 +1,5 @@
 // Front end for Tool Ideas. Plain JS, no build step.
 const $ = (sel, el = document) => el.querySelector(sel);
-const BADGES = 6; // how many 'badge.N' texts exist in i18n.js
 const who = (name) => (name === 'Anonymous' ? t('anon') : name);
 const store = {
   get name() { return localStorage.getItem('name') || ''; },
@@ -276,10 +275,12 @@ async function openDetail(idea, el) {
     const when = Object.assign(document.createElement('span'), { className: 'when', textContent: ago(c.created_at) });
     const body = Object.assign(document.createElement('div'), { className: 'body', textContent: commentText(c) });
     li.append(name, when, body);
-    // Comments made while logged in as owner get a playful badge. The badge text is picked by comment id, so it stays the same.
+    // Comments made while logged in as owner get a small emoji by the name (words only in the tooltip) and a light tint.
     if (c.is_owner) {
       li.classList.add('by-owner');
-      const badge = Object.assign(document.createElement('span'), { className: 'owner-badge', textContent: t(`badge.${c.id % BADGES}`) });
+      const badge = Object.assign(document.createElement('span'), { className: 'owner-badge', textContent: '🤠', title: t('badge.title') });
+      badge.setAttribute('role', 'img');
+      badge.setAttribute('aria-label', t('badge.title'));
       name.after(badge);
     }
     // Owner: edit or delete any comment.
