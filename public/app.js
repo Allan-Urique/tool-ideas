@@ -243,10 +243,10 @@ async function openDetail(idea, el) {
   $('.comments', el).replaceChildren(...comments.map((c) => {
     const li = document.createElement('li');
     if (c.kind === 'status') li.className = 'status-note';
-    const who = Object.assign(document.createElement('span'), { className: 'who', textContent: c.kind === 'status' ? t('owner.name') : who(c.author) });
+    const name = Object.assign(document.createElement('span'), { className: 'who', textContent: c.kind === 'status' ? t('owner.name') : who(c.author) });
     const when = Object.assign(document.createElement('span'), { className: 'when', textContent: ago(c.created_at) });
     const body = Object.assign(document.createElement('div'), { className: 'body', textContent: commentText(c) });
-    li.append(who, when, body);
+    li.append(name, when, body);
     return li;
   }));
 
