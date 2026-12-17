@@ -1,5 +1,6 @@
 // Front end for Tool Ideas. Plain JS, no build step.
 const $ = (sel, el = document) => el.querySelector(sel);
+const BADGES = 6; // how many 'badge.N' texts exist in i18n.js
 const who = (name) => (name === 'Anonymous' ? t('anon') : name);
 const store = {
   get name() { return localStorage.getItem('name') || ''; },
@@ -275,6 +276,12 @@ async function openDetail(idea, el) {
     const when = Object.assign(document.createElement('span'), { className: 'when', textContent: ago(c.created_at) });
     const body = Object.assign(document.createElement('div'), { className: 'body', textContent: commentText(c) });
     li.append(name, when, body);
+    // Comments made while logged in as owner get a playful badge. The badge text is picked by comment id, so it stays the same.
+    if (c.is_owner) {
+      li.classList.add('by-owner');
+      const badge = Object.assign(document.createElement('span'), { className: 'owner-badge', textContent: t(`badge.${c.id % BADGES}`) });
+      name.after(badge);
+    }
     // Owner: edit or delete any comment.
     if (config.admin) {
       const tools = Object.assign(document.createElement('span'), { className: 'comment-tools' });
@@ -301,7 +308,12 @@ async function openDetail(idea, el) {
         catch (x) { toast(x.message); }
       };
       // Status notes are generated, so they can be deleted but not edited.
-      if (c.kind === 'status') tools.append(del); else tools.append(edit, del);
+      const mine = Object.assign(document.createElement('button'), { className: 'link', textContent: t(c.is_owner ? 'comment.unmarkMine' : 'comment.markMine') });
+      mine.onclick = async () => {
+        try { await api(`/api/comments/${c.id}`, { method: 'PATCH', body: { is_owner: !c.is_owner } }); load(); }
+        catch (x) { toast(x.message); }
+      };
+      if (c.kind === 'status') tools.append(del); else tools.append(mine, edit, del);
       li.insertBefore(tools, body);
     }
     return li;

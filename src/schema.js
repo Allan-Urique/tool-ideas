@@ -17,6 +17,7 @@ const STATEMENTS = [
     author     TEXT NOT NULL DEFAULT 'Anonymous',
     body       TEXT NOT NULL,
     kind       TEXT NOT NULL DEFAULT 'comment',
+    is_owner   INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   `CREATE TABLE IF NOT EXISTS watchers (
@@ -46,7 +47,10 @@ const STATEMENTS = [
 ];
 
 // Columns added after the first release. Adding one that already exists fails, which is fine.
-const UPGRADES = ["ALTER TABLE watchers ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'"];
+const UPGRADES = [
+  "ALTER TABLE watchers ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'",
+  'ALTER TABLE comments ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0',
+];
 
 let ready;
 

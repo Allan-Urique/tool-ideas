@@ -202,8 +202,9 @@ async function handle(req, env, ctx) {
       const spam = admin ? '' : await check('comment', req, env, b, [text]);
       if (spam) return fail(429, spam);
       const comment = await db
-        .prepare('INSERT INTO comments (idea_id, author, body) VALUES (?, ?, ?) RETURNING *')
-        .bind(id, clean(b.author, 60) || 'Anonymous', text)
+        // is_owner is set here, from the owner key, never from what the page sends.
+        .prepare('INSERT INTO comments (idea_id, author, body, is_owner) VALUES (?, ?, ?, ?) RETURNING *')
+        .bind(id, clean(b.author, 60) || 'Anonymous', text, admin ? 1 : 0)
         .first();
       later(commentAdded(env, req, idea, comment, clean(b.watchToken, 64)));
       return json(comment, 201);
@@ -237,9 +238,18 @@ async function handle(req, env, ctx) {
       await db.prepare('DELETE FROM comments WHERE id = ?').bind(cid).run();
       return new Response(null, { status: 204 });
     }
-    const text = clean((await body(req)).body, 4000);
-    if (!text) return fail(400, 'err.empty');
-    const c = await db.prepare('UPDATE comments SET body = ? WHERE id = ? RETURNING *').bind(text, cid).first();
+    const b = await body(req);
+    const sets = [];
+    const vals = [];
+    if ('body' in b) {
+      const text = clean(b.body, 4000);
+      if (!text) return fail(400, 'err.empty');
+      sets.push('body = ?'), vals.push(text);
+    }
+    // Lets the owner mark comments they wrote before the badge existed.
+    if ('is_owner' in b) sets.push('is_owner = ?'), vals.push(b.is_owner ? 1 : 0);
+    if (!sets.length) return fail(400, 'err.empty');
+    const c = await db.prepare(`UPDATE comments SET ${sets.join(', ')} WHERE id = ? RETURNING *`).bind(...vals, cid).first();
     return c ? json(c) : fail(404, 'err.notFound');
   }
 
