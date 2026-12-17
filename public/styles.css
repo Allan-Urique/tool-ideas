@@ -124,3 +124,24 @@ footer { padding: 32px 16px; text-align: center; font-size: 13px; color: var(--m
 [data-theme="light"] .status[data-s="In progress"] { color: #8a5a00; }
 [data-theme="light"] .status[data-s="Testing"] { color: #862e9c; }
 [data-theme="light"] .status[data-s="Released"] { color: #2b8a3e; }
+
+/* Spam trap: kept off screen rather than display:none, since some bots skip hidden fields. */
+.trap { position: absolute !important; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Filter chips and sort */
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { background: var(--card); border: 1px solid var(--line); color: var(--muted); padding: 4px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; }
+.chip:hover { color: var(--text); border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.chip .n { opacity: .7; margin-left: 4px; font-weight: 500; }
+.sort { display: flex; align-items: center; gap: 8px; margin: 0; }
+.sort select { width: auto; padding: 5px 8px; font-size: 13px; }
+.drag-off { font-size: 13px; margin: 8px 0 0; }
+.no-drag .handle { visibility: hidden; }
+
+/* Upvote */
+.btn.vote { gap: 4px; font-weight: 600; min-width: 48px; justify-content: center; }
+.btn.vote .arrow { font-size: 10px; }
+.btn.vote.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }

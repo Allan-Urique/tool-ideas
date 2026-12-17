@@ -30,6 +30,17 @@ const STATEMENTS = [
     lang         TEXT NOT NULL DEFAULT 'en',
     created_at   TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS votes (
+    idea_id    INTEGER NOT NULL,
+    voter      TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (idea_id, voter)
+  )`,
+  `CREATE TABLE IF NOT EXISTS hits (
+    key TEXT NOT NULL,
+    at  INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS hits_key ON hits(key, at)',
   'CREATE INDEX IF NOT EXISTS comments_idea ON comments(idea_id)',
   'CREATE INDEX IF NOT EXISTS watchers_idea ON watchers(idea_id)',
 ];

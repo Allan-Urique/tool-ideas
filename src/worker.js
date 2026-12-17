@@ -2,6 +2,7 @@
 // The pages in /public are served as static assets; only /api/* and /unwatch/* reach this code.
 import { ensureSchema } from './schema.js';
 import { langOf, t } from './i18n.js';
+import { check, turnstileSiteKey } from './guard.js';
 import { channels, commentAdded, statusChanged, watchStarted } from './notify.js';
 
 const STATUSES = ['Idea', 'Planned', 'In progress', 'Testing', 'Released', "Won't build"];
@@ -31,14 +32,18 @@ function parseRepo(input) {
 
 const token = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
+// The first bound value is the visitor's voter id, so each idea says whether they voted for it.
 const IDEA_SELECT = `
   SELECT i.*,
     (SELECT COUNT(*) FROM comments c WHERE c.idea_id = i.id) AS comment_count,
-    (SELECT COUNT(*) FROM watchers w WHERE w.idea_id = i.id) AS watcher_count
+    (SELECT COUNT(*) FROM watchers w WHERE w.idea_id = i.id) AS watcher_count,
+    (SELECT COUNT(*) FROM votes v WHERE v.idea_id = i.id) AS vote_count,
+    EXISTS (SELECT 1 FROM votes v WHERE v.idea_id = i.id AND v.voter = ?) AS voted
   FROM ideas i`;
 
-const shape = (row) => row && { ...row, pinned: !!row.pinned };
-const getIdea = async (db, id) => shape(await db.prepare(`${IDEA_SELECT} WHERE i.id = ?`).bind(id).first());
+const shape = (row) => row && { ...row, pinned: !!row.pinned, voted: !!row.voted };
+const voterOf = (req) => (/^[a-f0-9]{16,64}$/.test(req.headers.get('x-voter') || '') ? req.headers.get('x-voter') : '');
+const getIdea = async (db, id, voter = '') => shape(await db.prepare(`${IDEA_SELECT} WHERE i.id = ?`).bind(voter, id).first());
 
 async function body(req) {
   try {
@@ -56,16 +61,17 @@ async function handle(req, env, ctx) {
   const db = env.DB;
   const L = langOf(req);
   const fail = (status, key) => err(L, status, key);
+  const voter = voterOf(req);
   const admin = isAdmin(req, env);
   const later = (p) => ctx.waitUntil(p.catch((e) => console.error('notify failed', e)));
   let m;
 
   if (path === '/api/config' && method === 'GET') {
-    return json({ statuses: STATUSES, admin, channels: channels(env) });
+    return json({ statuses: STATUSES, admin, channels: channels(env), turnstile: turnstileSiteKey(env) });
   }
 
   if (path === '/api/ideas' && method === 'GET') {
-    const { results } = await db.prepare(`${IDEA_SELECT} ORDER BY i.pinned DESC, i.position ASC, i.id DESC`).all();
+    const { results } = await db.prepare(`${IDEA_SELECT} ORDER BY i.pinned DESC, i.position ASC, i.id DESC`).bind(voter).all();
     return json(results.map(shape));
   }
 
@@ -73,13 +79,15 @@ async function handle(req, env, ctx) {
     const b = await body(req);
     const title = clean(b.title, 120);
     if (!title) return fail(400, 'err.title');
+    const spam = admin ? '' : await check('idea', req, env, b, [title, b.description || '']);
+    if (spam) return fail(429, spam);
     // New ideas go to the top of the unpinned list.
     const { p } = await db.prepare('SELECT COALESCE(MIN(position), 0) AS p FROM ideas WHERE pinned = 0').first();
     const row = await db
       .prepare('INSERT INTO ideas (title, description, author, position) VALUES (?, ?, ?, ?) RETURNING id')
       .bind(title, clean(b.description, 4000), clean(b.author, 60) || 'Anonymous', p - 1)
       .first();
-    return json(await getIdea(db, row.id), 201);
+    return json(await getIdea(db, row.id, voter), 201);
   }
 
   if (path === '/api/reorder' && method === 'POST') {
@@ -92,7 +100,7 @@ async function handle(req, env, ctx) {
   if ((m = path.match(/^\/api\/ideas\/(\d+)(?:\/(\w+))?$/))) {
     const id = Number(m[1]);
     const sub = m[2] || '';
-    const idea = await getIdea(db, id);
+    const idea = await getIdea(db, id, voter);
     if (!idea) return fail(404, 'err.notFound');
 
     // Owner-only: edit fields, link repo, delete.
@@ -109,7 +117,7 @@ async function handle(req, env, ctx) {
         sets.push('repo = ?'), vals.push(repo);
       }
       if (sets.length) await db.prepare(`UPDATE ideas SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id).run();
-      return json(await getIdea(db, id));
+      return json(await getIdea(db, id, voter));
     }
 
     if (!sub && method === 'DELETE') {
@@ -117,6 +125,7 @@ async function handle(req, env, ctx) {
       await db.batch([
         db.prepare('DELETE FROM comments WHERE idea_id = ?').bind(id),
         db.prepare('DELETE FROM watchers WHERE idea_id = ?').bind(id),
+        db.prepare('DELETE FROM votes WHERE idea_id = ?').bind(id),
         db.prepare('DELETE FROM ideas WHERE id = ?').bind(id),
       ]);
       return new Response(null, { status: 204 });
@@ -136,7 +145,7 @@ async function handle(req, env, ctx) {
         ]);
         later(statusChanged(env, req, { ...idea, status: b.status }, idea.status, note));
       }
-      return json(await getIdea(db, id));
+      return json(await getIdea(db, id, voter));
     }
 
     // Anyone can pin and reorder, as requested.
@@ -148,7 +157,20 @@ async function handle(req, env, ctx) {
         .first();
       // Pinning adds to the bottom of the pinned group; unpinning puts it at the top of the rest.
       await db.prepare('UPDATE ideas SET pinned = ?, position = ? WHERE id = ?').bind(pinned, pinned ? p + 1 : p - 1, id).run();
-      return json(await getIdea(db, id));
+      return json(await getIdea(db, id, voter));
+    }
+
+    // Upvotes: one per visitor (by the random id their browser keeps), toggled on and off.
+    if (sub === 'vote' && method === 'POST') {
+      if (!voter) return fail(400, 'err.voter');
+      const spam = await check('vote', req, env, {});
+      if (spam) return fail(429, spam);
+      const up = !!(await body(req)).up;
+      await db
+        .prepare(up ? 'INSERT OR IGNORE INTO votes (idea_id, voter) VALUES (?, ?)' : 'DELETE FROM votes WHERE idea_id = ? AND voter = ?')
+        .bind(id, voter)
+        .run();
+      return json(await getIdea(db, id, voter));
     }
 
     if (sub === 'comments' && method === 'GET') {
@@ -160,6 +182,8 @@ async function handle(req, env, ctx) {
       const b = await body(req);
       const text = clean(b.body, 4000);
       if (!text) return fail(400, 'err.empty');
+      const spam = admin ? '' : await check('comment', req, env, b, [text]);
+      if (spam) return fail(429, spam);
       const comment = await db
         .prepare('INSERT INTO comments (idea_id, author, body) VALUES (?, ?, ?) RETURNING *')
         .bind(id, clean(b.author, 60) || 'Anonymous', text)

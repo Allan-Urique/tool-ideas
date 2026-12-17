@@ -11,6 +11,8 @@ A small website where friends suggest tools for me to build.
 - Each idea can link to a **GitHub repo**. When that repo has a release, a **Download** button appears for the latest one.
 - **Watch** an idea to get an email and/or WhatsApp message whenever someone comments or the status changes. Each message has a one-click "stop watching" link.
 
+- **Upvote** ideas (one vote per person), **filter** by status, and **sort** by your order, most votes or newest.
+- Built-in **spam protection** for new ideas and comments, with nothing to set up (see below).
 - A **Settings** tab to switch between **English and Portuguese** and between the **dark** (default) and **light** themes. Each choice is saved in the visitor's browser, and notifications go out in the language the watcher was using.
 
 Friends don't need accounts: they type their name, and the browser remembers it.
@@ -51,6 +53,17 @@ There's no setup for you. WhatsApp's official API charges for messages, so this 
 
 CallMeBot is a free hobby service: it is meant for personal use, sometimes stops taking new people for a while, and messages can be slow. Email is the more dependable channel.
 
+### Spam protection
+
+These work out of the box, for free:
+
+- A hidden form field that people never see but bots fill in.
+- A short minimum time between opening a form and sending it.
+- Each visitor can post at most 5 ideas and 20 comments an hour (counted by a hash of their IP address; the address itself is never stored).
+- At most 3 links per idea or comment.
+
+You're never limited while logged in as owner. If spam still gets through, turn on [Cloudflare Turnstile](https://www.cloudflare.com/application-services/products/turnstile/), Cloudflare's free CAPTCHA alternative: create a widget in the Cloudflare dashboard under **Turnstile**, then add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` to the Worker's **Variables and Secrets**. The add form then shows a quick check.
+
 ## Owner mode
 
 Click **Owner login** at the bottom of the page and enter your `ADMIN_KEY`. The status becomes a dropdown, and opening an idea shows a field to link its GitHub repo and a delete button.
@@ -72,6 +85,7 @@ npm run dev                      # http://localhost:8787
 - `public/`: the page (plain HTML, CSS and JavaScript, with [SortableJS](https://github.com/SortableJS/Sortable) for dragging).
 - `src/worker.js`: the API, running on Cloudflare Workers.
 - `src/schema.js`: creates the database tables on first run, so there are no migrations to apply.
+- `src/guard.js`: spam protection.
 - `src/notify.js`: email (Brevo) and WhatsApp (CallMeBot) notifications.
 - `public/i18n.js` and `src/i18n.js`: English and Portuguese text for the page and for notifications.
 - `wrangler.jsonc`: Cloudflare settings.

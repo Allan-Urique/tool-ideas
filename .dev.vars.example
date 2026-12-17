@@ -4,3 +4,7 @@ ADMIN_KEY=
 # Optional: email notifications through Brevo (free, 300 emails a day).
 BREVO_API_KEY=
 MAIL_FROM=
+
+# Optional: Cloudflare Turnstile (free) on the add form, if spam gets past the built-in checks.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET=

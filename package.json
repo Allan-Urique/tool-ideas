@@ -20,6 +20,12 @@
       },
       "MAIL_FROM": {
         "description": "Optional. The sender address you verified in Brevo."
+      },
+      "TURNSTILE_SITE_KEY": {
+        "description": "Optional. Cloudflare Turnstile site key, only if spam gets past the built-in checks."
+      },
+      "TURNSTILE_SECRET": {
+        "description": "Optional. Cloudflare Turnstile secret key."
       }
     }
   },

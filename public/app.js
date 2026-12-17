@@ -1,10 +1,24 @@
 // Front end for Tool Ideas. Plain JS, no build step.
 const $ = (sel, el = document) => el.querySelector(sel);
+const who = (name) => (name === 'Anonymous' ? t('anon') : name);
 const store = {
   get name() { return localStorage.getItem('name') || ''; },
   set name(v) { localStorage.setItem('name', v); },
   get key() { return localStorage.getItem('ownerKey') || ''; },
   set key(v) { v ? localStorage.setItem('ownerKey', v) : localStorage.removeItem('ownerKey'); },
+  // A random id for this browser, so each visitor gets one upvote per idea.
+  get voter() {
+    let v = localStorage.getItem('voter');
+    if (!v) {
+      v = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('voter', v);
+    }
+    return v;
+  },
+  get filter() { return localStorage.getItem('filter') || 'all'; },
+  set filter(v) { localStorage.setItem('filter', v); },
+  get sort() { return localStorage.getItem('sort') || 'custom'; },
+  set sort(v) { localStorage.setItem('sort', v); },
   watches() { return JSON.parse(localStorage.getItem('watches') || '{}'); },
   setWatch(id, token) {
     const w = store.watches();
@@ -21,7 +35,7 @@ const releases = new Map();
 async function api(path, opts = {}) {
   const res = await fetch(path, {
     ...opts,
-    headers: { 'Content-Type': 'application/json', 'x-lang': lang, ...(store.key ? { 'x-admin-key': store.key } : {}) },
+    headers: { 'Content-Type': 'application/json', 'x-lang': lang, 'x-voter': store.voter, ...(store.key ? { 'x-admin-key': store.key } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   if (res.status === 204) return null;
@@ -41,12 +55,49 @@ function ago(sqlDate) {
 }
 
 // ---------- rendering ----------
+function visibleIdeas() {
+  let list = store.filter === 'all' ? ideas : ideas.filter((i) => i.status === store.filter);
+  if (store.sort === 'votes') list = [...list].sort((a, b) => b.vote_count - a.vote_count || a.position - b.position);
+  if (store.sort === 'new') list = [...list].sort((a, b) => b.id - a.id);
+  return list;
+}
+
+// Drag to reorder only makes sense when every idea is shown in your own order.
+const canDrag = () => store.filter === 'all' && store.sort === 'custom';
+
+function renderFilter() {
+  const box = $('#status-filter');
+  const counts = Object.fromEntries(config.statuses.map((s) => [s, ideas.filter((i) => i.status === s).length]));
+  // Show only statuses that have ideas, plus the one currently picked.
+  const shown = config.statuses.filter((s) => counts[s] > 0 || s === store.filter);
+  box.replaceChildren(...['all', ...shown].map((s) => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.dataset.s = s;
+    b.setAttribute('aria-pressed', String(store.filter === s));
+    b.append(s === 'all' ? t('filter.all') : t(`status.${s}`));
+    const n = Object.assign(document.createElement('span'), { className: 'n', textContent: s === 'all' ? ideas.length : counts[s] });
+    b.append(n);
+    b.onclick = () => { store.filter = s; render(); };
+    return b;
+  }));
+  box.title = t('filter.label');
+  $('#sort').value = store.sort;
+}
+
 function render() {
-  const pinned = ideas.filter((i) => i.pinned);
-  const rest = ideas.filter((i) => !i.pinned);
+  renderFilter();
+  const list = visibleIdeas();
+  const pinned = list.filter((i) => i.pinned);
+  const rest = list.filter((i) => !i.pinned);
   $('#pinned-section').hidden = pinned.length === 0;
   $('#all-heading').textContent = t(pinned.length ? 'list.rest' : 'list.ideas');
-  $('#empty').hidden = ideas.length > 0;
+  $('#empty').hidden = list.length > 0;
+  $('#empty').textContent = t(ideas.length ? 'list.noMatch' : 'list.empty');
+  const drag = canDrag();
+  $('#drag-off').hidden = drag || ideas.length < 2;
+  $('#view-ideas').classList.toggle('no-drag', !drag);
+  sortables.forEach((x) => x.option('disabled', !drag));
   fill($('#pinned-list'), pinned);
   fill($('#idea-list'), rest);
   $('#owner-btn').textContent = t(config.admin ? 'owner.logout' : 'owner.login');
@@ -62,7 +113,7 @@ function card(idea) {
   el.id = `idea-${idea.id}`;
   translatePage(el);
   $('.title', el).textContent = idea.title;
-  $('.meta', el).textContent = `${t('card.by', { author: idea.author })} · ${ago(idea.created_at)} · ${idea.comment_count === 1 ? t('card.comment1') : t('card.comments', { n: idea.comment_count })}`;
+  $('.meta', el).textContent = `${t('card.by', { author: who(idea.author) })} · ${ago(idea.created_at)} · ${idea.comment_count === 1 ? t('card.comment1') : t('card.comments', { n: idea.comment_count })}`;
 
   // Status: a dropdown for the owner, a badge for everyone else.
   const wrap = $('.status-wrap', el);
@@ -88,6 +139,20 @@ function card(idea) {
   // Download: only shows once the linked repo has a release.
   const dl = $('.download', el);
   if (idea.repo) showRelease(idea, dl, el);
+
+  const vote = $('.vote', el);
+  $('.count', vote).textContent = idea.vote_count;
+  vote.classList.toggle('on', idea.voted);
+  vote.title = t(idea.voted ? 'vote.undo' : 'vote.title');
+  vote.setAttribute('aria-pressed', String(idea.voted));
+  vote.setAttribute('aria-label', `${vote.title} (${t('card.votes', { n: idea.vote_count })})`);
+  vote.onclick = async () => {
+    try {
+      const updated = await api(`/api/ideas/${idea.id}/vote`, { method: 'POST', body: { up: !idea.voted } });
+      Object.assign(idea, updated);
+      render();
+    } catch (e) { alert(e.message); }
+  };
 
   const watchBtn = $('.watch', el);
   const watching = store.watches()[idea.id];
@@ -178,7 +243,7 @@ async function openDetail(idea, el) {
   $('.comments', el).replaceChildren(...comments.map((c) => {
     const li = document.createElement('li');
     if (c.kind === 'status') li.className = 'status-note';
-    const who = Object.assign(document.createElement('span'), { className: 'who', textContent: c.kind === 'status' ? t('owner.name') : c.author });
+    const who = Object.assign(document.createElement('span'), { className: 'who', textContent: c.kind === 'status' ? t('owner.name') : who(c.author) });
     const when = Object.assign(document.createElement('span'), { className: 'when', textContent: ago(c.created_at) });
     const body = Object.assign(document.createElement('div'), { className: 'body', textContent: commentText(c) });
     li.append(who, when, body);
@@ -186,6 +251,7 @@ async function openDetail(idea, el) {
   }));
 
   const form = $('.comment-form', el);
+  const openedAt = Date.now();
   form.onsubmit = async (e) => {
     e.preventDefault();
     let author = store.name;
@@ -196,7 +262,7 @@ async function openDetail(idea, el) {
     try {
       await api(`/api/ideas/${idea.id}/comments`, {
         method: 'POST',
-        body: { body: form.body.value, author, watchToken: store.watches()[idea.id] },
+        body: { body: form.body.value, author, watchToken: store.watches()[idea.id], website: form.website.value, elapsed: Date.now() - openedAt },
       });
       form.reset();
       load();
@@ -230,13 +296,44 @@ function dialog(id, onOk) {
   return form;
 }
 
+// Optional Cloudflare Turnstile check on the add form, only when the site owner set it up.
+let turnstileWidget = null;
+function setupTurnstile() {
+  const box = $('#turnstile');
+  if (!config.turnstile) return;
+  box.hidden = false;
+  const render = () => {
+    if (turnstileWidget !== null) return window.turnstile.reset(turnstileWidget);
+    turnstileWidget = window.turnstile.render(box, {
+      sitekey: config.turnstile,
+      theme: document.documentElement.dataset.theme,
+      language: lang === 'pt' ? 'pt-br' : 'en',
+    });
+  };
+  if (window.turnstile) return render();
+  const sc = document.createElement('script');
+  sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  sc.onload = render;
+  document.head.append(sc);
+}
+
 $('#add-btn').onclick = () => {
+  const openedAt = Date.now();
   const form = dialog('#add-dialog', async (f) => {
     store.name = f.author.value.trim() || store.name;
-    await api('/api/ideas', { method: 'POST', body: { title: f.title.value, description: f.description.value, author: f.author.value } });
+    const turnstile = config.turnstile && window.turnstile ? window.turnstile.getResponse(turnstileWidget) : '';
+    try {
+      await api('/api/ideas', {
+        method: 'POST',
+        body: { title: f.title.value, description: f.description.value, author: f.author.value, website: f.website.value, elapsed: Date.now() - openedAt, turnstile },
+      });
+    } finally {
+      if (turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
+    }
     f.reset();
     load();
   });
+  setupTurnstile();
   form.author.value = store.name;
   form.title.focus();
 };
@@ -280,8 +377,11 @@ $('#owner-btn').onclick = () => {
   });
 };
 
+// ---------- filter and sort ----------
+$('#sort').onchange = (e) => { store.sort = e.target.value; render(); };
+
 // ---------- drag to reorder ----------
-for (const id of ['#pinned-list', '#idea-list']) {
+const sortables = ['#pinned-list', '#idea-list'].map((id) =>
   Sortable.create($(id), {
     handle: '.handle',
     animation: 150,
@@ -291,8 +391,8 @@ for (const id of ['#pinned-list', '#idea-list']) {
       await api('/api/reorder', { method: 'POST', body: { ids } });
       load();
     },
-  });
-}
+  })
+);
 
 // ---------- tabs and settings ----------
 function showTab(name) {

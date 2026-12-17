@@ -24,6 +24,17 @@
   </nav>
 
   <main id="view-ideas" role="tabpanel" aria-labelledby="tab-ideas">
+    <div class="toolbar">
+      <div class="chips" id="status-filter" role="group" data-i18n-title="filter.label"></div>
+      <label class="sort"><span data-i18n="sort.label">Sort</span>
+        <select id="sort">
+          <option value="custom" data-i18n="sort.custom">Your order</option>
+          <option value="votes" data-i18n="sort.votes">Most votes</option>
+          <option value="new" data-i18n="sort.new">Newest</option>
+        </select>
+      </label>
+    </div>
+    <p class="hint drag-off" id="drag-off" hidden data-i18n="sort.dragOff"></p>
     <section id="pinned-section" hidden>
       <h2 data-i18n="list.pinned">Pinned</h2>
       <ul id="pinned-list" class="list"></ul>
@@ -63,6 +74,9 @@
       <label><span data-i18n="add.name">Title</span><input name="title" maxlength="120" required data-i18n-ph="add.namePh"></label>
       <label><span data-i18n="add.details">Details</span><textarea name="description" rows="5" maxlength="4000" data-i18n-ph="add.detailsPh"></textarea></label>
       <label><span data-i18n="add.author">Your name</span><input name="author" maxlength="60" data-i18n-ph="add.authorPh"></label>
+      <!-- Spam trap: hidden from people, filled in by bots. -->
+      <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+      <div id="turnstile" hidden></div>
       <p class="error" hidden></p>
       <div class="actions">
         <button value="cancel" formnovalidate class="ghost" data-i18n="cancel">Cancel</button>
@@ -115,6 +129,7 @@
           <div class="meta"></div>
         </div>
         <div class="buttons">
+          <button class="btn vote" data-i18n-title="vote.title"><span class="arrow" aria-hidden="true">▲</span> <span class="count">0</span></button>
           <span class="status-wrap"></span>
           <a class="btn download" hidden></a>
           <button class="btn watch"></button>
@@ -132,6 +147,7 @@
         <ul class="comments"></ul>
         <form class="comment-form">
           <textarea name="body" rows="2" maxlength="4000" required data-i18n-ph="comment.ph"></textarea>
+          <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
           <button class="primary" data-i18n="comment.submit">Comment</button>
         </form>
       </div>
