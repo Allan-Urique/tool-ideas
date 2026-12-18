@@ -72,7 +72,7 @@ You're never limited while logged in as owner. If spam still gets through, turn 
 Click **Owner login** at the bottom of the page and enter your `ADMIN_KEY`. Then:
 
 - The status becomes a dropdown.
-- Opening an idea shows **Edit idea** (title, details, who suggested it, GitHub repo) and **Delete idea**.
+- Opening an idea shows **Edit idea** (title, details, who suggested it, a **link to get it**, GitHub repo) and **Delete idea**. When an idea has a link, its card shows a bold **Get it here** button (for example a Chrome Web Store page). Only http(s) links are accepted, and only the owner can set one, so visitors can't put their own links on the buttons. The **Add idea** form also shows the link field while you're logged in.
 - Every comment gets **Edit** and **Delete** links.
 - Comments you write while logged in get a light tint and a small 🤠 by your name (hover for its tooltip). The server sets this, so nobody else can fake it. Older comments of yours can be marked with **That's me**.
 

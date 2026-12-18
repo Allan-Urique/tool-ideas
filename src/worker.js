@@ -31,6 +31,20 @@ function isAdmin(req, env) {
   return a.byteLength === b.byteLength && crypto.subtle.timingSafeEqual(a, b);
 }
 
+// A "get it here" link: only http(s) addresses are allowed. Returns the clean URL, '' for empty, or null if invalid.
+// (A bare "example.com/page" is accepted and gets https:// added.)
+function parseLink(input) {
+  const s = clean(input, 500);
+  if (!s) return '';
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^[^/]+:\d+(\/|$)/.test(s) ? s : `https://${s}`);
+    if (!['http:', 'https:'].includes(u.protocol) || !u.hostname.includes('.')) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
 // Accepts "owner/repo" or a github.com link; returns "owner/repo", '' for empty, or null if invalid.
 function parseRepo(input) {
   const s = clean(input, 200).replace(/\.git$/, '').replace(/\/+$/, '');
@@ -95,13 +109,16 @@ async function handle(req, env, ctx) {
     const b = await body(req);
     const title = clean(b.title, 120);
     if (!title) return fail(400, 'err.title');
+    // Only the owner can attach a link, so visitors can't put their own links on the site's buttons.
+    const link = admin ? parseLink(b.link) : '';
+    if (link === null) return fail(400, 'err.link');
     const spam = admin ? '' : await check('idea', req, env, b, [title, b.description || '']);
     if (spam) return fail(429, spam);
     // New ideas go to the top of the unpinned list.
     const { p } = await db.prepare('SELECT COALESCE(MIN(position), 0) AS p FROM ideas WHERE pinned = 0').first();
     const row = await db
-      .prepare('INSERT INTO ideas (title, description, author, position) VALUES (?, ?, ?, ?) RETURNING id')
-      .bind(title, clean(b.description, 4000), clean(b.author, 60) || 'Anonymous', p - 1)
+      .prepare('INSERT INTO ideas (title, description, author, link, position) VALUES (?, ?, ?, ?, ?) RETURNING id')
+      .bind(title, clean(b.description, 4000), clean(b.author, 60) || 'Anonymous', link, p - 1)
       .first();
     return json(await getIdea(db, row.id, voter), 201);
   }
@@ -128,6 +145,11 @@ async function handle(req, env, ctx) {
       if ('title' in b) sets.push('title = ?'), vals.push(clean(b.title, 120) || idea.title);
       if ('description' in b) sets.push('description = ?'), vals.push(clean(b.description, 4000));
       if ('author' in b) sets.push('author = ?'), vals.push(clean(b.author, 60) || 'Anonymous');
+      if ('link' in b) {
+        const link = parseLink(b.link);
+        if (link === null) return fail(400, 'err.link');
+        sets.push('link = ?'), vals.push(link);
+      }
       if ('repo' in b) {
         const repo = parseRepo(b.repo);
         if (repo === null) return fail(400, 'err.repo');

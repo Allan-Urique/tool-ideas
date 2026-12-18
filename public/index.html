@@ -114,6 +114,7 @@
       <h3 data-i18n="add.title">New idea</h3>
       <label><span data-i18n="add.name">Title</span><input name="title" maxlength="120" required data-i18n-ph="add.namePh"></label>
       <label><span data-i18n="add.details">Details</span><textarea name="description" rows="5" maxlength="4000" data-i18n-ph="add.detailsPh"></textarea></label>
+      <label class="owner-only" hidden><span data-i18n="edit.link">Link to get it</span><input name="link" type="text" inputmode="url" maxlength="500" placeholder="https://…"></label>
       <!-- Spam trap: hidden from people, filled in by bots. -->
       <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <div id="turnstile" hidden></div>
@@ -170,6 +171,7 @@
         <div class="buttons">
           <button class="btn vote" data-i18n-title="vote.title"><span class="arrow" aria-hidden="true">▲</span> <span class="count">0</span></button>
           <span class="status-wrap"></span>
+          <a class="btn get" hidden></a>
           <a class="btn download" hidden></a>
           <button class="btn watch"></button>
           <button class="btn pin" data-i18n-title="card.pinTitle"></button>
@@ -185,6 +187,7 @@
           <label><span data-i18n="add.name">Title</span><input name="title" maxlength="120" required></label>
           <label><span data-i18n="add.details">Details</span><textarea name="description" rows="5" maxlength="4000"></textarea></label>
           <label><span data-i18n="edit.author">Suggested by</span><input name="author" maxlength="60"></label>
+          <label><span data-i18n="edit.link">Link to get it</span><input name="link" type="text" inputmode="url" maxlength="500" placeholder="https://…"></label>
           <label><span data-i18n="detail.repo">GitHub repo</span><input name="repo" data-i18n-ph="detail.repoPh"></label>
           <p class="error" hidden></p>
           <div class="actions">

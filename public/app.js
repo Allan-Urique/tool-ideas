@@ -137,6 +137,19 @@ function card(idea) {
     wrap.append(b);
   }
 
+  // "Get it here": a standout button, shown whenever the owner has set a link.
+  const get = $('.get', el);
+  const host = webHost(idea.link);
+  if (host) {
+    get.href = idea.link;
+    get.target = '_blank';
+    get.rel = 'noopener noreferrer';
+    get.title = t('get.title', { host });
+    get.textContent = `${t('get.button')} ↗`;
+    get.hidden = false;
+    el.classList.add('has-link');
+  }
+
   // Download: only shows once the linked repo has a release.
   const dl = $('.download', el);
   if (idea.repo) showRelease(idea, dl, el);
@@ -177,6 +190,16 @@ function card(idea) {
   $('.title', el).onclick = () => toggle(idea, el);
   if (open.has(idea.id)) openDetail(idea, el);
   return el;
+}
+
+// Hostname of an http(s) link, or '' for anything else, so only safe web links ever become buttons.
+function webHost(url) {
+  try {
+    const u = new URL(url);
+    return ['http:', 'https:'].includes(u.protocol) ? u.hostname.replace(/^www\./, '') : '';
+  } catch {
+    return '';
+  }
 }
 
 // Asked from each visitor's browser, so GitHub's limit (60 lookups an hour) applies per person.
@@ -241,6 +264,7 @@ async function openDetail(idea, el) {
       form.title.value = idea.title;
       form.description.value = idea.description;
       form.author.value = idea.author;
+      form.link.value = idea.link;
       form.repo.value = idea.repo;
       err.hidden = true;
       form.hidden = false;
@@ -253,7 +277,7 @@ async function openDetail(idea, el) {
       try {
         await api(`/api/ideas/${idea.id}`, {
           method: 'PATCH',
-          body: { title: form.title.value, description: form.description.value, author: form.author.value, repo: form.repo.value },
+          body: { title: form.title.value, description: form.description.value, author: form.author.value, link: form.link.value, repo: form.repo.value },
         });
         releases.clear();
         sessionStorage.clear();
@@ -417,7 +441,7 @@ $('#add-btn').onclick = async () => {
     try {
       await api('/api/ideas', {
         method: 'POST',
-        body: { title: f.title.value, description: f.description.value, author: store.name, website: f.website.value, elapsed: Date.now() - openedAt, turnstile },
+        body: { title: f.title.value, description: f.description.value, author: store.name, website: f.website.value, elapsed: Date.now() - openedAt, turnstile, link: config.admin ? f.link.value : '' },
       });
     } finally {
       if (turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
@@ -425,6 +449,7 @@ $('#add-btn').onclick = async () => {
     f.reset();
     load();
   });
+  $('.owner-only', form).hidden = !config.admin;
   setupTurnstile();
   form.title.focus();
 };

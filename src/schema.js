@@ -7,6 +7,7 @@ const STATEMENTS = [
     author      TEXT NOT NULL DEFAULT 'Anonymous',
     status      TEXT NOT NULL DEFAULT 'Idea',
     repo        TEXT NOT NULL DEFAULT '',
+    link        TEXT NOT NULL DEFAULT '',
     pinned      INTEGER NOT NULL DEFAULT 0,
     position    REAL NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
@@ -50,6 +51,7 @@ const STATEMENTS = [
 const UPGRADES = [
   "ALTER TABLE watchers ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'",
   'ALTER TABLE comments ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0',
+  "ALTER TABLE ideas ADD COLUMN link TEXT NOT NULL DEFAULT ''",
 ];
 
 let ready;

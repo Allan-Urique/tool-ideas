@@ -181,3 +181,9 @@ footer { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) {
   .comments li.by-owner.enter, .comments li.by-owner.enter .owner-badge { animation: none; }
 }
+
+/* "Get it here": the first thing the eye lands on when an idea has a link */
+.btn.get { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 700; padding: 6px 14px;
+  box-shadow: 0 0 0 3px var(--accent-soft); order: -1; }
+.btn.get:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.card.idea.has-link { border-left-color: var(--accent); }
